@@ -1,0 +1,17 @@
+[project]
+name = "casmi"
+version = "0.1.0"
+description = "Enveda CASMI 2026 Kaggle entry: rank candidate structures from MS/MS spectra"
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = ["data: needs the competition files in data/raw (skipped when absent)"]

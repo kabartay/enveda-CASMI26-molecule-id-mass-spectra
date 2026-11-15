@@ -1,0 +1,86 @@
+# Architecture
+
+Clean architecture in four layers. Dependencies point inwards only; `tests/test_architecture.py`
+fails the build if a module imports an outer layer, or if `domain`/`application` import anything
+beyond the standard library and numpy.
+
+```
+interfaces  ──►  adapters  ──►  application  ──►  domain
+(CLI, notebook)  (RDKit, parquet,  (use cases,      (entities, pure rules)
+ wiring)          CSV, indexes)     ports)
+```
+
+## Layers
+
+### `casmi/domain`: entities and pure rules
+
+| Module | Contents |
+|---|---|
+| `spectrum.py` | `Spectrum`, `MoleculeQuery` (all spectra of one `molecule_id`), `Structure`, `ReferenceSpectrum` |
+| `adducts.py` | The ten test adducts; neutral mass from precursor m/z and back; ppm error |
+| `peaks.py` | `CleaningConfig`, `clean_peaks` (floor, above-precursor, top-N, sqrt, L2), greedy `cosine` and modified cosine |
+| `candidates.py` | `Candidate`, `merge_by_key`, `top_k` (best 25 distinct keys) |
+| `scoring.py` | Reciprocal rank and MRR on keys; `paired_bootstrap` |
+| `folds.py` | `fold_of(key)`: stable salted hash into 5 structure-disjoint folds |
+
+### `casmi/application`: use cases and ports
+
+`ports.py` declares what the use cases need, as `typing.Protocol`s:
+
+| Port | Purpose | Implemented by |
+|---|---|---|
+| `StructureKeyer` | SMILES to the metric's identity key | `adapters.rdkit_structures.RdkitKeyer` |
+| `QuerySource` | Molecules to identify | `adapters.parquet_spectra.ParquetQuerySource` |
+| `ReferenceSource` | Labelled spectra, filtered and fold-aware | `adapters.parquet_spectra.ParquetReferenceSource` |
+| `CandidateGenerator` | Propose structures for a query | (first one: change `add-library-search-baseline`) |
+| `CandidateRanker` | Re-score pooled candidates | (later: learned re-ranker) |
+| `SubmissionSink` | Write predictions | `adapters.submission_csv.CsvSubmission` |
+
+Use cases:
+
+- `identify.IdentifyMolecules`: pool candidates from every generator, optional re-rank, keep the best
+  25 distinct keys, fall back to `C` so the file is always valid.
+- `evaluate.build_holdout`: one query per held-out structure from reference spectra.
+- `evaluate.evaluate`: the competition rule through the `StructureKeyer` port.
+- `evaluate.adoption_rule`: paired bootstrap CI > 0 and every fold gains.
+
+### `casmi/adapters`: the outside world
+
+- `rdkit_structures.py`: the metric's key (stereo stripped, tautomer canonicalised, InChIKey14), warns
+  if RDKit is not 2026.03.3; `formula_and_mass`.
+- `parquet_spectra.py`: test queries; training references streamed in 50,000-row record batches.
+- `submission_csv.py`: write and read `submission.csv` with Kaggle's rejection rules.
+
+### `casmi/interfaces`: composition root
+
+`cli.py` is the only place adapters are built and wired into use cases. `CASMI_DATA` points at the data
+directory (default `data/raw`), so the Kaggle notebook runs the same code.
+
+```bash
+.venv/bin/python -m casmi predict --out submissions/smoke.csv
+.venv/bin/python -m casmi check-submission submissions/smoke.csv
+.venv/bin/python -m casmi holdout-stats --fold 0 --library enveda-np-examples
+```
+
+## Where new code goes
+
+| You are adding | Put it in | Then |
+|---|---|---|
+| A rule with no I/O (new similarity, aggregation, fold scheme) | `domain/` | unit test in `tests/domain/` |
+| A new source of candidates (library search, PubChem, embeddings) | `adapters/` implementing `CandidateGenerator` | wire in `interfaces/cli.py` |
+| A learned ranker | `adapters/` implementing `CandidateRanker`; features computed from domain functions | |
+| A new data file or external database | `adapters/` behind an existing or new port | licence and source in `docs/DATA.md` |
+| A one-off analysis | `scripts/experiments/` | result in `docs/DESIGN.md` |
+
+A change that adds or alters a port updates this file.
+
+## Tests
+
+`.venv/bin/python -m pytest` runs everything. Tests marked `data` need `data/raw/` and skip without it.
+Fakes for ports live in the test files (see `tests/application/test_identify_evaluate.py`).
+
+## Known costs
+
+- Streaming all of `train.parquet` for one library peaks at 4.8 GB RSS (MEASURED 2026-11-16), because every
+  row group is decoded. Per-library cache files are the planned fix.
+- `cosine` is pure Python over matched pairs: fine for thousands of comparisons, not for millions.

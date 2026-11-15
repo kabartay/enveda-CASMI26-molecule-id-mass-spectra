@@ -1,0 +1,59 @@
+# Data
+
+## Competition files (`data/raw/`, not in git)
+
+| File | Rows | Notes |
+|---|---|---|
+| `train.parquet` | 2,539,608 spectra, 275,810 unique `inchikey14` | 3.0 GB, 21 row groups, 18 columns |
+| `test.parquet` | 1,213 spectra, 400 molecules | visible copy drawn from train; the hidden set replaces it |
+| `sample_submission.csv` | 400 | `CCO` repeated 25 times |
+
+Column definitions: `refs/pages/data-description.md`. Measured counts below come from
+`scripts/experiments/inspect_data.py` (full output in `docs/data_first_look.txt`), 2026-11-16.
+
+### Libraries
+
+| `ingest_lib` | Spectra | Structures | Instrument |
+|---|---|---|---|
+| enveda-180 | 1,153,785 | 182,941 | timsTOF (as test), drug-like screening compounds |
+| pluskal_ms2 | 527,581 | 46,821 | Orbitrap, NCE |
+| riken | 347,171 | 15,892 | mixed, plant metabolites |
+| gnps | 220,849 | 45,750 | mixed, community |
+| massbank | 101,727 | 9,180 | mixed |
+| mona | 92,416 | 11,681 | mixed |
+| spectraverse | 50,933 | 9,631 | mixed |
+| msdial | 40,765 | 9,127 | mixed |
+| drug_plus | 2,545 | 2,539 | no collision energy |
+| enveda-np-examples | 1,184 | 250 | timsTOF, same pipeline as test |
+| masaryk | 652 | 416 | standards |
+
+`enveda-np-examples` has 1,184 spectra here; the data page says 1,151. All 250 of its structures also
+appear in other libraries.
+
+### Other measured facts
+
+- Ionisation: positive 1,899,640, negative 639,968 spectra. 121 distinct adduct strings in train.
+- Visible test adducts: `[M+H]+` 959, `[M-H]-` 193, `[M+CH2O2-H]-` 31, `[M+Na]+` 22, `[M+NH4]+` 4,
+  `[M+Cl]-` 2, `[M+K]+` 2.
+- Peaks per training spectrum: median 42, 75th percentile 164, max 73,318.
+- `|precursor_error_ppm|`: median 1.5, 90th percentile 5.0, 99th percentile 2,884. The tail is wrong
+  labels or adducts; filter references (`ParquetReferenceSource(max_abs_ppm=...)`).
+- Shipped `inchikey14` versus the metric key (tautomer-canonical, stereo stripped): 1,892 of 2,000
+  sampled structures agree (94.6%). Match and deduplicate on the metric key only. Folds still hash the
+  shipped key; change `fold-on-metric-key` fixes that.
+
+## Memory
+
+Metadata columns alone take ~175 MB in polars. Streaming the whole file in 50,000-row batches to select
+one library peaked at 4.8 GB RSS. Never read the peak columns of all rows at once.
+
+## External data
+
+None used yet. Each source added here needs: URL, version or download date, licence, size, and how it
+reaches the offline notebook (a Kaggle dataset, public if the licence allows).
+
+| Source | Use | Licence | Status |
+|---|---|---|---|
+| RDKit 2026.3.3 wheel | metric key in the notebook | BSD-3-Clause | needed for the first submission |
+| PubChem | class-2 candidate retrieval | to check (NCBI data policy; some depositor terms) | planned |
+| COCONUT | natural-product candidates | to check | planned |

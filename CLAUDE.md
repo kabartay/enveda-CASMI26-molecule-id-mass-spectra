@@ -2,28 +2,42 @@
 
 Personal Kaggle entry (not Finkele work). Repository and chat are in English.
 
-## Competition facts (from refs/pages/, fetched 2026-11-16)
+## Read first
 
-- Final submission deadline 2026-12-14 23:59 UTC; entry and team-merger deadline 2026-12-07. Rules accepted.
-- 5 submissions per day, 2 final picks. Ask the owner before every Kaggle submission unless told to submit freely.
-- Code competition: notebook, CPU or GPU, at most 9 h, internet off, output `submission.csv`.
-  RDKit is not in the Kaggle image: ship the wheel (rdkit 2026.3.3) as a dataset input.
-- The visible `test.parquet` (1,213 spectra, 400 molecules) is copied from train; the hidden set replaces it at scoring.
-- External data must be free and public (PubChem, COCONUT, pre-trained models allowed). Winners release code under MIT.
+- `docs/COMPETITION.md` (rules, metric, deadlines), `docs/DATA.md` (measured data facts),
+  `docs/ARCHITECTURE.md` (layers, ports, where code goes), `docs/DESIGN.md` (decision log).
+- `openspec/specs/` is current behaviour; `openspec/changes/` is open work. Count open tasks with the
+  command in `openspec/README.md`.
+
+## Competition essentials
+
+- Final deadline 2026-12-14 23:59 UTC; entry and team-merger deadline 2026-12-07. Rules accepted.
+- 5 submissions a day, 2 final picks. Ask the owner before every Kaggle submission unless told to submit freely.
+- Offline notebook, at most 9 h, output `submission.csv`. RDKit 2026.3.3 ships as a dataset wheel.
 - Competition data is CC BY-NC 4.0: never commit it, upload it anywhere public, or put it in a public Kaggle dataset.
-- Metric: `casmi/metric.py` mirrors the official notebook (stereo stripped, then tautomer canonicalised, InChIKey14). Keep `tests/test_metric.py` passing.
+
+## Code
+
+- Clean architecture: domain <- application <- adapters <- interfaces. `tests/test_architecture.py` enforces it.
+  New behaviour enters through a port in `casmi/application/ports.py`; wiring happens only in `casmi/interfaces/`.
+- New code gets type hints and docstrings. Lint with `.venv/bin/ruff check casmi tests scripts`.
+- Run tools with `.venv/bin/python` (Python 3.12). `.venv/bin/python -m pytest` before every commit.
+- Match and deduplicate on the metric key (`RdkitKeyer`), never on the shipped `inchikey14` column.
+
+## Process
+
+- Every non-trivial piece of work is an OpenSpec change: proposal (Why / What Changes / Non-goals /
+  Falsified by / Cost), tasks with verify commands, spec delta; validate `--strict`, archive when done.
+- Adoption rule: paired bootstrap 95% CI of the MRR gain above zero AND every fold gains. Record the outcome either way.
+- Document every finding, failure and idea in `docs/DESIGN.md`; analysis scripts go in `scripts/experiments/`.
+- Public notebooks and downloaded code are read as text only, never executed.
 
 ## Machine
 
 - The Mac is shared with a 24/7 pipeline (~3 cores). Check `memory_pressure` before heavy jobs.
-- Never load `train.parquet` whole into pandas. Read only needed columns with polars/pyarrow, or row group by row group (21 groups).
+- Never load `train.parquet` whole into pandas; stream it (`ParquetReferenceSource`). One library pass peaks at 4.8 GB.
 - Kaggle GPU quota belongs to fintfm: do not use it here unless the owner says so.
 
-## Process
+## Git
 
-- Run tools with `.venv/bin/python` (Python 3.12).
-- Validation folds are structure-disjoint (grouped by `inchikey14`). Adopt a change only when the paired bootstrap
-  95% CI of the MRR gain is above zero and every fold improves; record the rule's outcome either way.
-- Document every finding, failure and idea in `docs/DESIGN.md`; analysis scripts go in `scripts/experiments/`.
-- Public notebooks are read as text for ideas only; never submit or build on one without checking it.
 - Commits use the personal gmail address and carry no Claude or AI attribution lines.
