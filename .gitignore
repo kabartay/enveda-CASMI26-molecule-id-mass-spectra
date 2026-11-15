@@ -1,0 +1,16 @@
+# competition data (CC BY-NC 4.0, no redistribution): download into data/raw/, never commit
+/data
+# experiment outputs and caches (regenerable)
+/runs
+# competition pages, metric notebook and third-party notebooks kept for local reference only
+refs/
+# generated submissions
+submissions/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.pytest_cache/
+.ruff_cache/
+.venv/
+.DS_Store
+.claude/

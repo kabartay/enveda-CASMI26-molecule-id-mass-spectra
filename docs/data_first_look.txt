@@ -1,0 +1,164 @@
+== train: 2,539,608 rows, 21 row groups
+ingest_lib: string
+normalized_smiles: string
+inchikey: string
+inchikey14: string
+molecular_formula: string
+ionization_mode: string
+instrument_type: string
+adduct: string
+adduct_orig: string
+precursor_mz: double
+precursor_error_ppm: double
+ms2_mzs: list<element: double>
+  child 0, element: double
+ms2_normalized_intensities: list<element: double>
+  child 0, element: double
+num_peaks: int64
+base_peak_intensity: double
+collision_energy_ev: list<element: double>
+  child 0, element: double
+collision_energy_orig: string
+collision_energy_orig_units: string
+== test: 1,213 rows, 1 row groups
+molecule_id: large_string
+spectrum_id: large_string
+ms2_mzs: list<element: double>
+  child 0, element: double
+ms2_normalized_intensities: list<element: double>
+  child 0, element: double
+base_peak_intensity: double
+adduct: large_string
+ionization_mode: large_string
+instrument_type: large_string
+precursor_mz: double
+collision_energy_orig: large_string
+collision_energy_ev: list<element: double>
+  child 0, element: double
+collision_energy_orig_units: large_string
+-- schema metadata --
+pandas: '{"index_columns": [], "column_indexes": [], "columns": [{"name":' + 1663
+
+== test (visible copy; replaced by the hidden set at scoring)
+shape: (1, 2)
+┌──────┬───────────┐
+│ len  ┆ molecules │
+│ ---  ┆ ---       │
+│ u32  ┆ u32       │
+╞══════╪═══════════╡
+│ 1213 ┆ 400       │
+└──────┴───────────┘
+shape: (7, 2)
+┌──────────────┬───────┐
+│ adduct       ┆ count │
+│ ---          ┆ ---   │
+│ str          ┆ u32   │
+╞══════════════╪═══════╡
+│ [M+H]+       ┆ 959   │
+│ [M-H]-       ┆ 193   │
+│ [M+CH2O2-H]- ┆ 31    │
+│ [M+Na]+      ┆ 22    │
+│ [M+NH4]+     ┆ 4     │
+│ [M+Cl]-      ┆ 2     │
+│ [M+K]+       ┆ 2     │
+└──────────────┴───────┘
+shape: (9, 2)
+┌────────────┬──────────┐
+│ statistic  ┆ value    │
+│ ---        ┆ ---      │
+│ str        ┆ f64      │
+╞════════════╪══════════╡
+│ count      ┆ 400.0    │
+│ null_count ┆ 0.0      │
+│ mean       ┆ 3.0325   │
+│ std        ┆ 1.382469 │
+│ min        ┆ 1.0      │
+│ 25%        ┆ 2.0      │
+│ 50%        ┆ 3.0      │
+│ 75%        ┆ 4.0      │
+│ max        ┆ 9.0      │
+└────────────┴──────────┘
+
+== sample_submission (400, 2) shape: (2, 2)
+┌─────────────┬─────────────────────────────────┐
+│ molecule_id ┆ smiles                          │
+│ ---         ┆ ---                             │
+│ str         ┆ str                             │
+╞═════════════╪═════════════════════════════════╡
+│ m_005e53    ┆ CCO;CCO;CCO;CCO;CCO;CCO;CCO;CC… │
+│ m_006153    ┆ CCO;CCO;CCO;CCO;CCO;CCO;CCO;CC… │
+└─────────────┴─────────────────────────────────┘
+
+== train metadata, estimated size 175 MB
+shape: (11, 3)
+┌────────────────────┬─────────┬────────────┐
+│ ingest_lib         ┆ len     ┆ structures │
+│ ---                ┆ ---     ┆ ---        │
+│ str                ┆ u32     ┆ u32        │
+╞════════════════════╪═════════╪════════════╡
+│ enveda-180         ┆ 1153785 ┆ 182941     │
+│ pluskal_ms2        ┆ 527581  ┆ 46821      │
+│ riken              ┆ 347171  ┆ 15892      │
+│ gnps               ┆ 220849  ┆ 45750      │
+│ massbank           ┆ 101727  ┆ 9180       │
+│ …                  ┆ …       ┆ …          │
+│ spectraverse       ┆ 50933   ┆ 9631       │
+│ msdial             ┆ 40765   ┆ 9127       │
+│ drug_plus          ┆ 2545    ┆ 2539       │
+│ enveda-np-examples ┆ 1184    ┆ 250        │
+│ masaryk            ┆ 652     ┆ 416        │
+└────────────────────┴─────────┴────────────┘
+unique inchikey14: 275810
+shape: (2, 2)
+┌─────────────────┬─────────┐
+│ ionization_mode ┆ count   │
+│ ---             ┆ ---     │
+│ str             ┆ u32     │
+╞═════════════════╪═════════╡
+│ negative        ┆ 639968  │
+│ positive        ┆ 1899640 │
+└─────────────────┴─────────┘
+adducts: 121 top:
+shape: (15, 2)
+┌───────────────┬─────────┐
+│ adduct        ┆ count   │
+│ ---           ┆ ---     │
+│ str           ┆ u32     │
+╞═══════════════╪═════════╡
+│ [M+H]+        ┆ 1324585 │
+│ [M-H]-        ┆ 465688  │
+│ [2M+Na]+      ┆ 190033  │
+│ [M+Na]+       ┆ 178092  │
+│ [2M+H]+       ┆ 92041   │
+│ …             ┆ …       │
+│ [M+K]+        ┆ 18955   │
+│ [M]+          ┆ 8818    │
+│ [M+C2H4O2-H]- ┆ 7436    │
+│ [M-2H2O+H]+   ┆ 3439    │
+│ [M+2H]2+      ┆ 1717    │
+└───────────────┴─────────┘
+shape: (1, 3)
+┌────────────┬────────────┬─────────────┐
+│ |ppm| q0.5 ┆ |ppm| q0.9 ┆ |ppm| q0.99 │
+│ ---        ┆ ---        ┆ ---         │
+│ f64        ┆ f64        ┆ f64         │
+╞════════════╪════════════╪═════════════╡
+│ 1.512158   ┆ 5.040979   ┆ 2884.419098 │
+└────────────┴────────────┴─────────────┘
+shape: (9, 2)
+┌────────────┬────────────┐
+│ statistic  ┆ value      │
+│ ---        ┆ ---        │
+│ str        ┆ f64        │
+╞════════════╪════════════╡
+│ count      ┆ 2.539608e6 │
+│ null_count ┆ 0.0        │
+│ mean       ┆ 158.215848 │
+│ std        ┆ 516.880066 │
+│ min        ┆ 1.0        │
+│ 25%        ┆ 14.0       │
+│ 50%        ┆ 42.0       │
+│ 75%        ┆ 164.0      │
+│ max        ┆ 73318.0    │
+└────────────┴────────────┘
+np-examples structures also in other libs: 250 / 250

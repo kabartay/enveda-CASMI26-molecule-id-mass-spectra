@@ -1,0 +1,8 @@
+# Runtime dependencies (the Kaggle notebook installs the same pins offline).
+# rdkit is pinned to the version the metric uses (Evaluation page: 2026.03.3).
+rdkit==2026.3.3
+numpy
+pyarrow
+polars
+scikit-learn
+lightgbm
