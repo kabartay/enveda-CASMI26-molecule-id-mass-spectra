@@ -3,6 +3,14 @@ name = "casmi"
 version = "0.1.0"
 description = "Enveda CASMI 2026 Kaggle entry: rank candidate structures from MS/MS spectra"
 requires-python = ">=3.11"
+license = { file = "LICENSE" }
+authors = [{ name = "Mukharbek Organokov" }]
+readme = "README.md"
+dependencies = ["rdkit==2026.3.3", "numpy", "pyarrow", "polars"]
+
+[project.urls]
+Repository = "https://github.com/kabartay/enveda-CASMI26-molecule-id-mass-spectra"
+Competition = "https://www.kaggle.com/competitions/enveda-CASMI26-molecule-id-mass-spectra"
 
 [tool.ruff]
 line-length = 120

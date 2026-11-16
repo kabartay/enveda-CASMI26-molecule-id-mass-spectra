@@ -14,6 +14,7 @@ Personal Kaggle entry (not Finkele work). Repository and chat are in English.
 - Final deadline 2026-12-14 23:59 UTC; entry and team-merger deadline 2026-12-07. Rules accepted.
 - 5 submissions a day, 2 final picks. Ask the owner before every Kaggle submission unless told to submit freely.
 - Offline notebook, at most 9 h, output `submission.csv`. RDKit 2026.3.3 ships as a dataset wheel.
+  Workflow and approvals: `docs/SUBMISSION.md`.
 - Competition data is CC BY-NC 4.0: never commit it, upload it anywhere public, or put it in a public Kaggle dataset.
 
 ## Code
@@ -41,3 +42,7 @@ Personal Kaggle entry (not Finkele work). Repository and chat are in English.
 ## Git
 
 - Commits use the personal gmail address and carry no Claude or AI attribution lines.
+- Remote: github.com/kabartay/enveda-CASMI26-molecule-id-mass-spectra, PRIVATE with no collaborators until
+  the competition ends (rules forbid private code sharing outside a team); the owner makes it public later.
+  Before it goes public, check that nothing derived from the competition data is tracked.
+- Code licence: MIT (`LICENSE`), as the competition requires of winning code.
