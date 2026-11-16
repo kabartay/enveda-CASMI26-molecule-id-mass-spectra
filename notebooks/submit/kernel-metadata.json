@@ -1,5 +1,5 @@
 {
-  "id": "KAGGLE_USER/casmi26-submit",
+  "id": "muhakabartay/casmi26-submit",
   "title": "casmi26-submit",
   "code_file": "submit.py",
   "language": "python",
@@ -8,5 +8,5 @@
   "enable_gpu": false,
   "enable_internet": false,
   "competition_sources": ["enveda-CASMI26-molecule-id-mass-spectra"],
-  "dataset_sources": ["KAGGLE_USER/casmi-code", "KAGGLE_USER/casmi-wheels"]
+  "dataset_sources": ["muhakabartay/casmi-code", "muhakabartay/casmi-wheels"]
 }

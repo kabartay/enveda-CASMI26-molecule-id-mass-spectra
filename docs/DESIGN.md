@@ -33,6 +33,7 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
 | 2026-11-16 | Folds by salted hash of the structure key, 5 folds | No fold file, works while streaming | `tests/domain/test_candidates_scoring_folds.py` |
 | 2026-11-16 | Adoption rule: paired bootstrap CI > 0 and every fold gains | Same rule as the filament entry; LB too coarse | `casmi.application.evaluate.adoption_rule` |
 | 2026-11-16 | Do not execute the downloaded metric notebook in tests | Downloaded code is untrusted; its doctest cases are copied by hand instead | |
+| 2026-11-16 | Library search evaluated under the `class1` protocol | Structure-disjoint folds give it 0 by construction | `openspec/changes/add-library-search-baseline/specs/validation` |
 | 2026-11-16 | Folds and matching on the metric key, via a per-SMILES cache | Shipped-key folds split 1,265 tautomer groups the scorer merges across folds | `openspec/changes/archive/*-fold-on-metric-key`, docs/DATA.md |
 
 ## 4. Results
@@ -52,6 +53,14 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
 - 2026-11-16: streaming train for one library peaks at 4.8-5.1 GB RSS (MEASURED).
 - 2026-11-16: key cache build: 660 s wall with 6 workers, 0.47 GB RSS (MEASURED). RDKit keying: median
   1.0 ms, p99 119 ms, max 0.56 s per SMILES (SUBSAMPLE of 2,000).
+
+- 2026-11-16: structure-disjoint folds make library search score 0 by construction: the held-out
+  answer is never in the library. Class-1 test molecules are new timsTOF measurements of structures with
+  public spectra, so library search is evaluated with the `class1` protocol (hide only the query library's
+  spectra of the held-out fold); `disjoint` stays for classes 2 and 3.
+- 2026-11-16: library index build: 2,406,888 spectra, 272,624 structures, 52.6 M peaks, 1,035 s wall,
+  167 s CPU, peak footprint 6.2 GB, 464 MB on disk (MEASURED; the machine was swapping, so wall time
+  is pessimistic).
 
 ## 6. Ideas not yet tried
 

@@ -33,7 +33,7 @@ from casmi.adapters.parquet_spectra import ParquetQuerySource, ParquetReferenceS
 from casmi.adapters.rdkit_structures import RdkitKeyer
 from casmi.adapters.structure_cache import StructureCache
 from casmi.adapters.submission_csv import CsvSubmission, SubmissionError, read, validate
-from casmi.application.evaluate import Evaluation, adoption_rule, build_holdout, evaluate
+from casmi.application.evaluate import Evaluation, HoldoutSet, adoption_rule, build_holdout, evaluate
 from casmi.application.identify import IdentifyMolecules
 from casmi.domain.adducts import TEST_ADDUCTS
 
@@ -143,52 +143,85 @@ def cmd_build_library_index(args: argparse.Namespace) -> int:
     return 0
 
 
+def library_evaluation(
+    index: LibraryIndex,
+    holdout: HoldoutSet,
+    config: LibrarySearchConfig,
+    protocol: str,
+    hidden_libs: list[str],
+) -> tuple[Evaluation, set[str]]:
+    """Score library search fold by fold, each fold with its own mask, on one held-out set.
+
+    Returns:
+        The evaluation over all molecules and the molecules whose structure keeps library spectra.
+    """
+    predictions: dict[str, list[str]] = {}
+    with_spectra: set[str] = set()
+    for fold in sorted(set(holdout.folds.values())):
+        if protocol == "class1":
+            allowed = index.mask_excluding(hidden_libs, [fold])
+        else:
+            allowed = index.mask_excluding_structures([fold])
+        in_library = index.structures_with_spectra(allowed)
+        queries = [q for q in holdout.queries if holdout.folds[q.molecule_id] == fold]
+        predictions |= IdentifyMolecules([LibrarySearchGenerator(index, config, allowed)])(queries)
+        with_spectra |= {q.molecule_id for q in queries if q.molecule_id in in_library}
+    return evaluate(holdout.answers, predictions, RdkitKeyer()), with_spectra
+
+
 def cmd_evaluate(args: argparse.Namespace) -> int:
-    """Score the library-search pipeline on held-out timsTOF queries of one fold."""
+    """Score library search on held-out timsTOF queries, for every --ppm x --aggregation combination."""
     start = time.time()
     index = LibraryIndex.load(cache_dir() / LIBRARY_INDEX)
     libs = args.query_lib or ["enveda-np-examples"]
+    folds = args.fold or [0]
     refs = ParquetReferenceSource(
         data_dir() / "train.parquet", max_abs_ppm=MAX_ABS_PPM, structures=load_structures()
     ).references(libraries=libs)
-    holdout = build_holdout(refs, [args.fold], set(TEST_ADDUCTS), MIN_BASE_PEAK, args.max_queries)
-    if args.protocol == "class1":
-        allowed = index.mask_excluding(libs, [args.fold])
-    else:
-        allowed = index.mask_excluding_structures([args.fold])
-    in_library = index.structures_with_spectra(allowed)
-    loaded = time.time()
-    pipeline = IdentifyMolecules([LibrarySearchGenerator(index, search_config(args), allowed)])
-    predictions = pipeline(holdout.queries)
-    searched = time.time()
-    result = evaluate(holdout.answers, predictions, RdkitKeyer())
-    with_spectra = {m for m in holdout.answers if m in in_library}
-    known, unknown = result.subset(with_spectra), result.subset(set(holdout.answers) - with_spectra)
+    holdout = build_holdout(refs, folds, set(TEST_ADDUCTS), MIN_BASE_PEAK, args.max_queries)
+    hidden_libs = libs + (args.hide_lib or [])
     print(
-        f"fold {args.fold} {args.protocol} {'+'.join(libs)}: {len(holdout.queries)} molecules, "
-        f"MRR {result.mrr:.4f}, recall@25 {result.recall:.3f}\n"
-        f"  structure has library spectra: n={len(known.rr)} MRR {known.mrr:.4f} recall {known.recall:.3f}\n"
-        f"  structure has none:            n={len(unknown.rr)} MRR {unknown.mrr:.4f}\n"
-        f"  load {loaded - start:.0f} s, search {searched - loaded:.0f} s "
-        f"({(searched - loaded) / max(len(holdout.queries), 1):.2f} s/molecule), peak RSS {peak_rss_gb():.1f} GB"
+        f"folds {folds} {args.protocol} queries {'+'.join(libs)} hidden {'+'.join(hidden_libs)}: "
+        f"{len(holdout.queries)} molecules, loaded in {time.time() - start:.0f} s"
     )
-    if args.name:
-        out = Path("runs") / f"{args.name}.json"
-        out.parent.mkdir(exist_ok=True)
-        record = {
-            "fold": args.fold,
-            "protocol": args.protocol,
-            "query_libraries": libs,
-            "config": asdict(search_config(args)),
-            "max_queries": args.max_queries,
-            "mrr": result.mrr,
-            "recall": result.recall,
-            "rr": result.rr,
-            "folds": holdout.folds,
-            "has_library_spectra": sorted(with_spectra),
-        }
-        out.write_text(json.dumps(record, indent=1))
-        print(f"  wrote {out}")
+    for aggregation in args.aggregation or [LibrarySearchConfig().aggregation]:
+        for ppm in args.ppm or [LibrarySearchConfig().ppm]:
+            config = LibrarySearchConfig(ppm=ppm, cosine_floor=args.floor, aggregation=aggregation)
+            began = time.time()
+            result, with_spectra = library_evaluation(index, holdout, config, args.protocol, hidden_libs)
+            elapsed = time.time() - began
+            known = result.subset(with_spectra)
+            unknown = result.subset(set(holdout.answers) - with_spectra)
+            by_fold = {f: result.subset({m for m, g in holdout.folds.items() if g == f}).mrr for f in folds}
+            print(
+                f"  {aggregation:13s} {ppm:4.0f} ppm: MRR {result.mrr:.4f} recall@25 {result.recall:.3f} | "
+                f"with library spectra n={len(known.rr)} MRR {known.mrr:.4f} | none n={len(unknown.rr)} "
+                f"MRR {unknown.mrr:.4f} | per fold {' '.join(f'{v:.3f}' for v in by_fold.values())} | "
+                f"{elapsed / max(len(holdout.queries), 1):.3f} s/molecule"
+            )
+            if args.name:
+                name = (
+                    args.name
+                    if len(args.aggregation or [1]) * len(args.ppm or [1]) == 1
+                    else (f"{args.name}-{aggregation}-{ppm:g}ppm")
+                )
+                out = Path("runs") / f"{name}.json"
+                out.parent.mkdir(exist_ok=True)
+                record = {
+                    "folds_evaluated": folds,
+                    "protocol": args.protocol,
+                    "query_libraries": libs,
+                    "hidden_libraries": hidden_libs,
+                    "config": asdict(config),
+                    "max_queries": args.max_queries,
+                    "mrr": result.mrr,
+                    "recall": result.recall,
+                    "rr": result.rr,
+                    "folds": holdout.folds,
+                    "has_library_spectra": sorted(with_spectra),
+                }
+                out.write_text(json.dumps(record, indent=1))
+    print(f"total {time.time() - start:.0f} s, peak RSS {peak_rss_gb():.1f} GB")
     return 0
 
 
@@ -250,7 +283,7 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(func=cmd_build_library_index)
 
     p = sub.add_parser("evaluate", help="score library search on held-out timsTOF queries")
-    p.add_argument("--fold", type=int, default=0)
+    p.add_argument("--fold", type=int, action="append", help="held-out fold (repeatable; default 0)")
     p.add_argument("--query-lib", action="append", help="library the queries come from (repeatable)")
     p.add_argument(
         "--protocol",
@@ -258,9 +291,14 @@ def main(argv: list[str] | None = None) -> int:
         default="class1",
         help="class1 hides only the query libraries' spectra of the fold; disjoint hides the fold's structures",
     )
+    p.add_argument(
+        "--hide-lib", action="append", help="also hide this library's spectra of the fold (class1; repeatable)"
+    )
     p.add_argument("--max-queries", type=int, default=None)
-    p.add_argument("--name", help="save per-molecule scores to runs/NAME.json")
-    add_search_arguments(p)
+    p.add_argument("--name", help="save per-molecule scores to runs/NAME.json (NAME-AGG-PPMppm.json for a grid)")
+    p.add_argument("--ppm", type=float, action="append", help="neutral-mass window (repeatable; default 10)")
+    p.add_argument("--aggregation", choices=AGGREGATIONS, action="append", help="repeatable; default max")
+    p.add_argument("--floor", type=float, default=LibrarySearchConfig().cosine_floor, help="cosine floor")
     p.set_defaults(func=cmd_evaluate)
 
     p = sub.add_parser("compare", help="adoption rule on two saved runs")

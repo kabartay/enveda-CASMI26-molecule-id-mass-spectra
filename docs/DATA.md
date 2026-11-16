@@ -59,6 +59,14 @@ Consequences: match, deduplicate and fold on the metric key only. It is cached p
 `data/cache/structure_keys.parquet` (`python -m casmi build-key-cache`; 660 s with 6 workers, 10 MB),
 and `ParquetReferenceSource(structures=...)` uses it.
 
+## Library index
+
+`python -m casmi build-library-index` (MEASURED 2026-11-16, `runs/build-library-index.log`): 2,406,888
+spectra of 272,624 structures kept, 52,597,086 peaks after cleaning (21.9 per spectrum on average;
+the 1% floor removes most of the raw 158), 1,035 s wall but 167 s CPU (the machine was swapping), peak
+RSS 2.5 GB, peak footprint 6.2 GB, 464 MB on disk. Dropped: |precursor error| above 20 ppm or null
+(123,800 rows), then 8,920 more with no metric key, no mass or no peaks left after cleaning.
+
 ## Memory
 
 Metadata columns alone take ~175 MB in polars. Streaming the whole file in 50,000-row batches to select

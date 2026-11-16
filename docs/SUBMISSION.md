@@ -19,11 +19,11 @@ and the library index inside the run.
 
 1. Commit; the package script refuses uncommitted changes under `casmi/`.
 2. Stage the inputs: `KAGGLE_USER=<username> scripts/kaggle/package.sh` (writes `build/kaggle/`).
-3. With approval, upload them: `kaggle datasets create -p build/kaggle/casmi-code` the first time
-   (private by default), then `kaggle datasets version -p build/kaggle/casmi-code -m "<sha>"`; the
+3. With approval, upload them: `kaggle datasets create -p build/kaggle/casmi-code --dir-mode zip` the first time
+   (private by default; `--dir-mode zip` uploads the package folder), then `kaggle datasets version -p build/kaggle/casmi-code --dir-mode zip -m "<sha>"`; the
    same for `casmi-wheels`.
-4. Copy `notebooks/submit/kernel-metadata.json.example` to `notebooks/submit/kernel-metadata.json`
-   with the username filled in, then `kaggle kernels push -p notebooks/submit`. The kernel runs on the
+4. Push the kernel (`notebooks/submit/kernel-metadata.json`, private, CPU, internet off):
+   `kaggle kernels push -p notebooks/submit`. The kernel runs on the
    visible test, which is copied from train, so its score there means nothing; check the log for
    timings and that `check-submission` passed.
 5. With approval, submit the kernel version from the competition page and record the public score in
