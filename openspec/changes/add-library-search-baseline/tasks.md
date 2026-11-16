@@ -13,7 +13,9 @@
 
 ## 3. Submission
 
-- [ ] 3.1 Kaggle notebook (offline, rdkit wheel dataset, code as a private dataset); dry run on the visible test under 9 h
+- [x] 3.1 Kaggle notebook (offline, rdkit wheel dataset, code as a private dataset); dry run on the visible test under 9 h
+  Result 2026-11-16 (kernel version 2): 38 min end to end on 4 CPUs, Python 3.13; `check-submission` OK,
+  400 molecules. Version 1 failed on a missing cp313 RDKit wheel.
 - [ ] 3.2 Owner approves; submit; record public LB
 
 ## 4. Docs

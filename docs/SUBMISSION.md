@@ -10,7 +10,11 @@ approval first (5 submissions a day, 2 final picks).
 |---|---|---|
 | Competition data | `train.parquet`, `test.parquet` (mounted by Kaggle) | competition only |
 | `casmi-code` | the `casmi` package at a committed sha | private dataset |
-| `casmi-wheels` | `rdkit==2026.3.3` wheels for CPython 3.11 and 3.12, Linux x86_64 | private dataset |
+| `casmi-wheels` | `rdkit==2026.3.3` wheels for CPython 3.11 to 3.13 and `polars==2.1.0` (abi3), Linux x86_64 | private dataset |
+
+The Kaggle image runs Python 3.13 (found 2026-11-16, when the first dry run failed on a missing cp313
+wheel). The notebook prints the Python version and imports every dependency before the long build, so a
+missing package fails in seconds.
 
 Nothing derived from the competition data is uploaded: the notebook builds the structure-key cache
 and the library index inside the run.
@@ -31,5 +35,17 @@ and the library index inside the run.
 
 ## Budget
 
-Measured locally (2026-11-16): key cache 2,572 CPU s (about 11 min on 4 cores). Index build and
-prediction times go here once measured on Kaggle.
+Measured on Kaggle (2026-11-16, kernel version 2, 4 CPUs, Python 3.13, visible test of 400 molecules):
+
+| Step | Wall time |
+|---|---|
+| install wheels and check imports | under 1 min |
+| `build-key-cache --workers 4` | 2,012 s (33.5 min) |
+| `build-library-index` | 251 s (peak RSS 2.6 GB) |
+| `predict` | 4 s |
+| `check-submission` | 1 s |
+| total | about 38 min of the 9 h limit |
+
+The key cache dominates. The hidden test has about the same size (~400 molecules), so prediction time
+should stay small; the 9 h limit leaves room for slower candidate generators and a re-ranker. The image
+ships polars 1.35.2, which the notebook replaces with the tested 2.1.0.

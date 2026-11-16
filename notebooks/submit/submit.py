@@ -2,7 +2,7 @@
 
 Inputs (attached as Kaggle datasets, all private):
   - the competition data, mounted at /kaggle/input/enveda-casmi26-molecule-id-mass-spectra
-  - casmi-wheels: the RDKit 2026.3.3 wheel (the metric's version)
+  - casmi-wheels: RDKit 2026.3.3 (the metric's version) and polars 2.1.0 (the tested version)
   - casmi-code: this repository's ``casmi`` package
 
 Steps: build the structure-key cache and the library index from train.parquet inside the run (derived
@@ -34,9 +34,22 @@ def run(*args: str) -> None:
     print(f"[{time.time() - start:.0f} s] casmi {' '.join(args)}", flush=True)
 
 
+print(f"Python {sys.version.split()[0]}, {os.cpu_count()} CPUs", flush=True)
 wheel_dir = os.path.dirname(find("**/rdkit-2026.3.3-*.whl"))
+WHEELS = ["rdkit==2026.3.3", "polars==2.1.0", "polars-runtime-32==2.1.0"]
 subprocess.run(
-    [sys.executable, "-m", "pip", "install", "--no-index", "--no-deps", "--find-links", wheel_dir, "rdkit==2026.3.3"],
+    [sys.executable, "-m", "pip", "install", "--no-index", "--no-deps", "--find-links", wheel_dir, *WHEELS],
+    check=True,
+)
+# Fail in seconds, not after the 30-minute cache build, if the image lacks a dependency.
+subprocess.run(
+    [
+        sys.executable,
+        "-c",
+        "import numpy, pyarrow, polars, rdkit; "
+        "print('numpy', numpy.__version__, 'pyarrow', pyarrow.__version__, 'polars', polars.__version__, "
+        "'rdkit', rdkit.__version__)",
+    ],
     check=True,
 )
 # The dataset may unpack the package with or without its top-level folder: copy it to a known place.
