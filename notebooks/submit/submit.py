@@ -11,6 +11,7 @@ data is never uploaded), then predict test.parquet and validate the submission.
 
 import glob
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -38,12 +39,15 @@ subprocess.run(
     [sys.executable, "-m", "pip", "install", "--no-index", "--no-deps", "--find-links", wheel_dir, "rdkit==2026.3.3"],
     check=True,
 )
-code_dir = os.path.dirname(find("**/casmi/__main__.py"))
+# The dataset may unpack the package with or without its top-level folder: copy it to a known place.
+package = os.path.dirname(os.path.dirname(find("**/adapters/library_search.py")))
+SRC = "/kaggle/working/src"
+shutil.copytree(package, os.path.join(SRC, "casmi"), dirs_exist_ok=True)
 data_dir = os.path.dirname(find("**/test.parquet"))
 
 ENV = dict(
     os.environ,
-    PYTHONPATH=os.path.dirname(code_dir),
+    PYTHONPATH=SRC,
     CASMI_DATA=data_dir,
     CASMI_CACHE="/kaggle/working/cache",
 )
@@ -51,4 +55,5 @@ run("build-key-cache", "--workers", str(os.cpu_count() or 4))
 run("build-library-index")
 run("predict", "--out", "/kaggle/working/submission.csv")
 run("check-submission", "/kaggle/working/submission.csv")
-subprocess.run(["rm", "-rf", "/kaggle/working/cache"], check=True)  # keep only submission.csv as output
+for scratch in ("/kaggle/working/cache", SRC):  # keep only submission.csv as output
+    shutil.rmtree(scratch, ignore_errors=True)

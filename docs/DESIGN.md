@@ -41,6 +41,11 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
 | Date | Pipeline | Set | MRR | Notes |
 |---|---|---|---|---|
 | 2026-11-16 | fallback only (`C`) | visible test | 0 (by construction) | `predict` + `check-submission` pass |
+| 2026-11-16 | library search, max, 10 ppm (baseline) | np-examples, 5 folds, class1, 250 | 0.9003 | recall@25 0.992; per fold 0.952 0.940 0.835 0.865 0.909 |
+| 2026-11-16 | library search, spectrum_mean, 10 ppm | same | 0.9227 | +0.022, CI +0.002 to +0.044; fold 1 -0.010: not adopted |
+| 2026-11-16 | library search, top3, 10 ppm | same | 0.9142 | +0.014, CI +0.000 to +0.029; folds 1, 3 lose: not adopted |
+| 2026-11-16 | library search, max, 5 / 20 ppm | same | 0.8793 / 0.8954 | both significantly worse than 10 ppm |
+| 2026-11-16 | library search, max, 10 ppm | enveda-180, 5 folds, class1, 1,000 | 0.0095 | 988 structures have no other-library spectra |
 
 ## 5. Findings
 
@@ -62,6 +67,16 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   167 s CPU, peak footprint 6.2 GB, 464 MB on disk (MEASURED; the machine was swapping, so wall time
   is pessimistic).
 
+- 2026-11-16: class-1 library search on np-examples reaches MRR 0.90-0.92 (250 molecules, MEASURED);
+  the best correct reference always comes from a public library, never from enveda-180, so this is not a
+  same-instrument near-duplicate effect. The leaderboard's ~0.49 for public notebooks therefore depends
+  mostly on the hidden class mix; class 2 (retrieval) is where the remaining score is.
+- 2026-11-16: 988 of 1,000 sampled enveda-180 structures have no spectra in any other library. enveda-180
+  is the natural evaluation set for class-2 retrieval (formula and mass to PubChem/COCONUT candidates).
+- 2026-11-16: with 50 molecules per fold, one molecule moving down one rank costs a fold ~0.01, so the
+  every-fold-gains rule rejected spectrum_mean (+0.022, CI above zero) on one molecule of fold 1. The rule
+  stays as pre-registered; more test-like queries per fold would make it less brittle.
+
 ## 6. Ideas not yet tried
 
 - Pre-trained spectrum embeddings (DreaMS) for library search and as re-ranker features.
@@ -69,3 +84,5 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
 - Fragment-tree or in-silico fragmentation scores for candidates without reference spectra.
 - Modified cosine against references of other adducts of the same structure.
 - Per-library cache files to cut the 4.8 GB streaming peak.
+- spectrum_mean aggregation: best MRR in the first sweep but not adopted; re-test once there are more
+  test-like queries (e.g. as a re-ranker feature rather than the score).

@@ -63,13 +63,14 @@ Library search, in more detail:
 | Step | State |
 |---|---|
 | Local copy of the metric, structure-disjoint folds on the metric key, adoption rule | done |
-| Library search (class 1) | implemented, held-out evaluation running |
-| First leaderboard submission | notebook ready, not submitted |
+| Library search (class 1) | held-out MRR 0.900, recall@25 0.992 (250 `enveda-np-examples` molecules, 5 folds, `class1` protocol) |
+| First leaderboard submission | notebook and private inputs on Kaggle, dry run pending |
 | PubChem/COCONUT retrieval (class 2) | planned |
 | Learned re-ranker | planned |
 
-Held-out scores and the public leaderboard score are recorded in [docs/DESIGN.md](docs/DESIGN.md)
-as they are measured. Nothing is reported here before it is measured.
+The held-out figure covers class 1 only: every `np-examples` structure has spectra in other libraries.
+The overall test score depends on the hidden class mix. All results, including rejected variants, are in
+[docs/DESIGN.md](docs/DESIGN.md).
 
 ## Quick start
 
