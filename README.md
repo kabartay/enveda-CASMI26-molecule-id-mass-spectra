@@ -64,7 +64,7 @@ Library search, in more detail:
 |---|---|
 | Local copy of the metric, structure-disjoint folds on the metric key, adoption rule | done |
 | Library search (class 1) | held-out MRR 0.900, recall@25 0.992 (250 `enveda-np-examples` molecules, 5 folds, `class1` protocol) |
-| First leaderboard submission | notebook and private inputs on Kaggle, dry run pending |
+| First leaderboard submission | public LB 0.142 (library search only; 38 min on Kaggle CPU) |
 | PubChem/COCONUT retrieval (class 2) | planned |
 | Learned re-ranker | planned |
 

@@ -19,7 +19,7 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
 |---|---|---|
 | Layered codebase, metric replica, data access, folds | `establish-clean-architecture` | archived 2026-11-16 |
 | Folds and matching on the metric key | `fold-on-metric-key` | archived 2026-11-16 |
-| Library search baseline and first LB submission | `add-library-search-baseline` | open |
+| Library search baseline and first LB submission | `add-library-search-baseline` | archived 2026-11-16 (LB 0.142) |
 | Validation set that looks like the hidden test (timsTOF, NP-like, test adducts, class mix) | not yet proposed | |
 | PubChem/COCONUT formula and mass index as a Kaggle dataset | not yet proposed | |
 | Learned re-ranker (LightGBM, MIT) over candidate features | not yet proposed | |
@@ -33,7 +33,7 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
 | 2026-11-16 | Folds by salted hash of the structure key, 5 folds | No fold file, works while streaming | `tests/domain/test_candidates_scoring_folds.py` |
 | 2026-11-16 | Adoption rule: paired bootstrap CI > 0 and every fold gains | Same rule as the filament entry; LB too coarse | `casmi.application.evaluate.adoption_rule` |
 | 2026-11-16 | Do not execute the downloaded metric notebook in tests | Downloaded code is untrusted; its doctest cases are copied by hand instead | |
-| 2026-11-16 | Library search evaluated under the `class1` protocol | Structure-disjoint folds give it 0 by construction | `openspec/changes/add-library-search-baseline/specs/validation` |
+| 2026-11-16 | Library search evaluated under the `class1` protocol | Structure-disjoint folds give it 0 by construction | `openspec/specs/validation` |
 | 2026-11-16 | Folds and matching on the metric key, via a per-SMILES cache | Shipped-key folds split 1,265 tautomer groups the scorer merges across folds | `openspec/changes/archive/*-fold-on-metric-key`, docs/DATA.md |
 
 ## 4. Results
@@ -46,6 +46,7 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
 | 2026-11-16 | library search, top3, 10 ppm | same | 0.9142 | +0.014, CI +0.000 to +0.029; folds 1, 3 lose: not adopted |
 | 2026-11-16 | library search, max, 5 / 20 ppm | same | 0.8793 / 0.8954 | both significantly worse than 10 ppm |
 | 2026-11-16 | library search, max, 10 ppm | enveda-180, 5 folds, class1, 1,000 | 0.0095 | 988 structures have no other-library spectra |
+| 2026-11-16 | library search, max, 10 ppm (kernel v2, `667b2cb`) | public LB | 0.142 | first submission; public notebooks 0.482-0.489, median 0.433 |
 
 ## 5. Findings
 
@@ -69,8 +70,12 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
 
 - 2026-11-16: class-1 library search on np-examples reaches MRR 0.90-0.92 (250 molecules, MEASURED);
   the best correct reference always comes from a public library, never from enveda-180, so this is not a
-  same-instrument near-duplicate effect. The leaderboard's ~0.49 for public notebooks therefore depends
-  mostly on the hidden class mix; class 2 (retrieval) is where the remaining score is.
+  same-instrument near-duplicate effect.
+- 2026-11-16: library search alone scores 0.142 on the public LB (MEASURED). If it kept its held-out 0.90
+  on class 1, class-1 molecules would be about 16% of the public split (INFERRED, not measured: the hidden
+  class mix and class-1 transfer are both unknown). Public notebooks reach 0.48-0.49, so about 0.34 of
+  MRR comes from something library search does not do: candidates for structures without training
+  spectra (class 2 and 3). This replaces the earlier reading that the class mix alone explains the gap.
 - 2026-11-16: 988 of 1,000 sampled enveda-180 structures have no spectra in any other library. enveda-180
   is the natural evaluation set for class-2 retrieval (formula and mass to PubChem/COCONUT candidates).
 - 2026-11-16: with 50 molecules per fold, one molecule moving down one rank costs a fold ~0.01, so the
