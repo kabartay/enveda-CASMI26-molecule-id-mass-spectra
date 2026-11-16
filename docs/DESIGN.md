@@ -76,16 +76,62 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   class mix and class-1 transfer are both unknown). Public notebooks reach 0.48-0.49, so about 0.34 of
   MRR comes from something library search does not do: candidates for structures without training
   spectra (class 2 and 3). This replaces the earlier reading that the class mix alone explains the gap.
-- 2026-11-16: 988 of 1,000 sampled enveda-180 structures have no spectra in any other library. enveda-180
-  is the natural evaluation set for class-2 retrieval (formula and mass to PubChem/COCONUT candidates).
+- 2026-11-16: 988 of 1,000 sampled enveda-180 structures have no spectra in any other library.
+  CORRECTED 2026-11-17: enveda-180 is not a class-2 evaluation set. The data page calls it synthetic
+  drug-like screening compounds, "a different region of chemical space from the test molecules", and none
+  of its 182,941 structures is in COCONUT (below).
 - 2026-11-16: with 50 molecules per fold, one molecule moving down one rank costs a fold ~0.01, so the
   every-fold-gains rule rejected spectrum_mean (+0.022, CI above zero) on one molecule of fold 1. The rule
   stays as pre-registered; more test-like queries per fold would make it less brittle.
+
+- 2026-11-17: public notebooks, read as text (none executed): six notebooks pulled with `kaggle kernels
+  pull`, the two ablation write-ups read in full (`alexchilton/casmi26-0-492-what-moved-the-board-59-arms`,
+  `alexchilton/casmi26-lb-0-488-peaks-to-structures-network`, `haideptry/enveda-casmi-2026-fast-spectral-cosine-baseline`).
+  - Calibration of our 0.142: a public "library cosine + COCONUT precursor fallback" scored 0.163, and
+    adding a confidence gate 0.193. Analogue propagation (mass-shifted matches carrying related scaffolds,
+    weighted by Tanimoto) + MetFrag-lite fragment explanation + a GBDT ranker reached 0.266; adding a
+    spectrum-to-fingerprint network 0.300-0.336. So COCONUT candidates alone are worth about +0.02, and the
+    big steps are analogue propagation, fragment scoring and a learned fingerprint.
+  - 0.46-0.49 is one shared pipeline: 103 of 112 public notebooks at 0.460+ (2026-10-28) attach the same
+    asset collection. Channels: training-library search, a PubChem candidate channel, ICEBERG and GLACIER
+    forward models (ms-pred, simulated spectra for candidates), two-engine fusion, a neural
+    spectrum-candidate scorer fused by reciprocal rank (weight 0.25 on rank 1, 0.75 on ranks 2-25), a
+    PubChem popularity prior (log(1+SIDs) + log(1+PMIDs)) on ranks 2-25, a timsTOF mass-accuracy prior,
+    an untrained fragment check, external spectral libraries (MassBank harmonized, a CC0 "extlib") that
+    promote a match with cosine >= 0.80 to rank 1, and an in-test molecular network (test spectra linked
+    at modified cosine >= 0.6 with >= 6 peaks; neighbours' candidates lift each other's by Tanimoto).
+  - Knobs on that pipeline move the board by at most +0.006; rank 1 is where it gains and loses (letting a
+    neural score move the leader lost 0.02-0.11). The public split is about 125-130 molecules (31%), so one
+    rank-2 to rank-1 move is about 0.004 and the board is coarse. Leader 0.549; no member of the top ten
+    teams has a public notebook, so the top uses something not public.
+  - Licences: that shared asset collection is CC BY-NC-SA 4.0 with per-folder licences, and NPAtlas is
+    CC BY-NC 4.0. This entry builds its own channels from primary sources with clear licences (COCONUT CC0,
+    LOTUS CC0, PubChem, MassBank) and copies no public-notebook code.
+
+- 2026-11-17: candidate-recall ceiling of COCONUT (November 2026 release, CC0, 738,793 rows, 479,689
+  distinct InChIKey first blocks; proxy match on the InChIKey first block, `scripts/experiments/candidate_recall_ceiling.py`,
+  MEASURED). Share of each library's structures in COCONUT: enveda-np-examples 0.944, masaryk 0.831,
+  mona 0.767, msdial 0.750, riken 0.732, drug_plus 0.710, massbank 0.594, gnps 0.346, spectraverse 0.217,
+  pluskal_ms2 0.158, enveda-180 0.000. Only 23,723 training structures are in COCONUT; 455,966 COCONUT
+  structures are not in training. Gate passed: for natural products COCONUT holds the answer about three
+  times in four, and for the test's own pipeline (np-examples) 94%.
+- 2026-11-17: mass window in a COCONUT + training pool (MEASURED): np-examples structures have 25 / 57 /
+  125 / 213 candidates at p25 / median / p75 / p90 within 10 ppm (48 median at 5 ppm). A random order of
+  57 candidates gives MRR about 0.07, so the ranking within the window is the hard part.
+- 2026-11-17: class-2 evaluation set: natural-product structures held out structure-disjoint (np-examples
+  first, then riken, mona and msdial structures that are in COCONUT), with the pool = COCONUT + training
+  minus the held-out fold.
 
 ## 6. Ideas not yet tried
 
 - Pre-trained spectrum embeddings (DreaMS) for library search and as re-ranker features.
 - Formula annotation (SIRIUS / MIST-CF style) to narrow class-2 retrieval.
+- Analogue propagation: library matches at a mass shift propose candidates related to the matched
+  structure (public: the largest single step after library search, 0.205 -> 0.266 with fragment scoring).
+- External spectral libraries not in train (MassBank, MoNA releases, GNPS subsets): check overlap with
+  train first; drop any rows that are the competition's own subset.
+- In-test molecular network: test molecules of one natural-product panel share scaffolds.
+- PubChem popularity prior (SIDs, PMIDs, patents) on ranks 2-25; never on rank 1 alone.
 - Fragment-tree or in-silico fragmentation scores for candidates without reference spectra.
 - Modified cosine against references of other adducts of the same structure.
 - Per-library cache files to cut the 4.8 GB streaming peak.
