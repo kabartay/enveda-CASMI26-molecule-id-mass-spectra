@@ -61,3 +61,28 @@ def test_adoption_rule_needs_every_fold():
     decision = adoption_rule(current, Evaluation({"a": 1.0, "b": 1.0, "c": 0.0, "d": 0.5}, 0.625), folds)
     assert not decision.adopt
     assert decision.per_fold[1] < 0
+
+
+def test_build_holdout_filters_adducts_base_peak_and_caps_queries():
+    keys = [f"KEY{i}" for i in range(60)]
+    refs = []
+    for i, k in enumerate(keys):
+        refs.append(ReferenceSpectrum(_spectrum(i), Structure(k.lower(), k), "lib"))
+        odd = Spectrum(f"x{i}", np.array([1.0]), np.array([1.0]), 100.0, "[2M+H]+", "positive")
+        weak = Spectrum(
+            f"w{i}", np.array([1.0]), np.array([1.0]), 100.0, "[M+H]+", "positive", base_peak_intensity=10.0
+        )
+        refs += [
+            ReferenceSpectrum(odd, Structure(k.lower(), k), "lib"),
+            ReferenceSpectrum(weak, Structure(k.lower(), k), "lib"),
+        ]
+    holdout = build_holdout(refs, [0], adducts={"[M+H]+"}, min_base_peak=1000.0, max_queries=3)
+    assert len(holdout.queries) == 3
+    assert all(len(q.spectra) == 1 and q.spectra[0].adduct == "[M+H]+" for q in holdout.queries)
+    assert set(holdout.answers) == set(holdout.folds) == {q.molecule_id for q in holdout.queries}
+
+
+def test_evaluation_recall_and_subset():
+    result = Evaluation({"a": 1.0, "b": 0.0, "c": 0.5}, 0.5)
+    assert result.recall == 2 / 3
+    assert result.subset({"a", "b"}).mrr == 0.5

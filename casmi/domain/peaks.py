@@ -95,3 +95,51 @@ def cosine(
         used_b.add(j)
         score += product
     return float(min(score, 1.0)), len(used_a)
+
+
+def cosine_many(
+    mz_q: np.ndarray,
+    int_q: np.ndarray,
+    mz_refs: np.ndarray,
+    int_refs: np.ndarray,
+    owner: np.ndarray,
+    n_refs: int,
+    tolerance_da: float = 0.01,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Cosine of one cleaned query against many cleaned references at once.
+
+    The references' peaks are concatenated in ``mz_refs``/``int_refs``; ``owner[i]`` is the reference
+    index (0..n_refs-1) of peak ``i``. Each reference peak is matched to its nearest query peak within
+    ``tolerance_da``; each query peak then keeps only its best partner per reference, so the matching
+    is one-to-one. It equals the greedy ``cosine`` whenever no two peaks of a spectrum lie within
+    ``tolerance_da`` of the same partner, and is a close approximation otherwise.
+
+    Returns:
+        Scores in [0, 1] and matched-peak counts, both of length ``n_refs``.
+    """
+    scores = np.zeros(n_refs)
+    counts = np.zeros(n_refs, dtype=np.int64)
+    n_q = mz_q.size
+    if n_q == 0 or mz_refs.size == 0:
+        return scores, counts
+    mz_refs = np.asarray(mz_refs, dtype=np.float64)
+    idx = np.searchsorted(mz_q, mz_refs)
+    left = np.clip(idx - 1, 0, n_q - 1)
+    right = np.clip(idx, 0, n_q - 1)
+    d_left = np.abs(mz_refs - mz_q[left])
+    d_right = np.abs(mz_q[right] - mz_refs)
+    nearest = np.where(d_right < d_left, right, left)
+    hit = np.minimum(d_left, d_right) <= tolerance_da
+    if not hit.any():
+        return scores, counts
+    nearest = nearest[hit]
+    cell = owner[hit].astype(np.int64) * n_q + nearest
+    product = np.asarray(int_refs, dtype=np.float64)[hit] * int_q[nearest]
+    order = np.lexsort((-product, cell))
+    cell, product = cell[order], product[order]
+    first = np.ones(cell.size, dtype=bool)
+    first[1:] = cell[1:] != cell[:-1]
+    ref = cell[first] // n_q
+    scores = np.minimum(np.bincount(ref, weights=product[first], minlength=n_refs), 1.0)
+    counts = np.bincount(ref, minlength=n_refs)
+    return scores, counts

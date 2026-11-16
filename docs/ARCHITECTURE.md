@@ -18,7 +18,7 @@ interfaces  ──►  adapters  ──►  application  ──►  domain
 |---|---|
 | `spectrum.py` | `Spectrum`, `MoleculeQuery` (all spectra of one `molecule_id`), `Structure`, `ReferenceSpectrum` |
 | `adducts.py` | The ten test adducts; neutral mass from precursor m/z and back; ppm error |
-| `peaks.py` | `CleaningConfig`, `clean_peaks` (floor, above-precursor, top-N, sqrt, L2), greedy `cosine` and modified cosine |
+| `peaks.py` | `CleaningConfig`, `clean_peaks` (floor, above-precursor, top-N, sqrt, L2), greedy `cosine` and modified cosine, vectorised `cosine_many` (one query against many references) |
 | `candidates.py` | `Candidate`, `merge_by_key`, `top_k` (best 25 distinct keys) |
 | `scoring.py` | Reciprocal rank and MRR on keys; `paired_bootstrap` |
 | `folds.py` | `fold_of(key)`: stable salted hash into 5 structure-disjoint folds |
@@ -32,7 +32,7 @@ interfaces  ──►  adapters  ──►  application  ──►  domain
 | `StructureKeyer` | SMILES to the metric's identity key | `adapters.rdkit_structures.RdkitKeyer` |
 | `QuerySource` | Molecules to identify | `adapters.parquet_spectra.ParquetQuerySource` |
 | `ReferenceSource` | Labelled spectra, filtered and fold-aware | `adapters.parquet_spectra.ParquetReferenceSource` |
-| `CandidateGenerator` | Propose structures for a query | (first one: change `add-library-search-baseline`) |
+| `CandidateGenerator` | Propose structures for a query | `adapters.library_search.LibrarySearchGenerator` |
 | `CandidateRanker` | Re-score pooled candidates | (later: learned re-ranker) |
 | `SubmissionSink` | Write predictions | `adapters.submission_csv.CsvSubmission` |
 
@@ -40,8 +40,10 @@ Use cases:
 
 - `identify.IdentifyMolecules`: pool candidates from every generator, optional re-rank, keep the best
   25 distinct keys, fall back to `C` so the file is always valid.
-- `evaluate.build_holdout`: one query per held-out structure from reference spectra.
-- `evaluate.evaluate`: the competition rule through the `StructureKeyer` port.
+- `evaluate.build_holdout`: one query per held-out structure from reference spectra, keeping only
+  test-like spectra (test adducts, base peak, optional cap on the number of structures).
+- `evaluate.evaluate`: the competition rule through the `StructureKeyer` port; `Evaluation.recall`
+  and `.subset` for per-class reporting.
 - `evaluate.adoption_rule`: paired bootstrap CI > 0 and every fold gains.
 
 ### `casmi/adapters`: the outside world
@@ -52,6 +54,12 @@ Use cases:
   (`python -m casmi build-key-cache`) into `data/cache/structure_keys.parquet`.
 - `parquet_spectra.py`: test queries; training references streamed in 50,000-row record batches. Given a
   `StructureCache`, references carry the metric key (used for folds and matching) and the mass.
+- `library_index.py`: `LibraryIndex`, every usable training spectrum cleaned once and sorted by
+  (ionisation mode, structure mass) so a mass window is one contiguous slice; saved to
+  `data/cache/library_index/`. Validation hides spectra with masks (`mask_excluding`,
+  `mask_excluding_structures`) instead of rebuilding.
+- `library_search.py`: `LibrarySearchGenerator`, mass window from precursor and adduct, `cosine_many`,
+  per-structure aggregation (`max`, `top3`, `spectrum_mean`), mass-only fallback below every match.
 - `submission_csv.py`: write and read `submission.csv` with Kaggle's rejection rules.
 
 ### `casmi/interfaces`: composition root
@@ -65,7 +73,14 @@ notebook runs the same code.
 .venv/bin/python -m casmi predict --out submissions/smoke.csv
 .venv/bin/python -m casmi check-submission submissions/smoke.csv
 .venv/bin/python -m casmi holdout-stats --fold 0 --library enveda-np-examples
+.venv/bin/python -m casmi build-library-index
+.venv/bin/python -m casmi evaluate --fold 0 --protocol class1 --name lib-max-10ppm-f0
+.venv/bin/python -m casmi compare runs/lib-max-10ppm-f0.json runs/lib-top3-10ppm-f0.json
 ```
+
+`notebooks/submit/submit.py` is the Kaggle script kernel: it installs the RDKit wheel, builds both
+caches from `train.parquet` inside the run, and calls `predict`. `scripts/kaggle/package.sh` stages its
+two private input datasets in `build/kaggle/`.
 
 ## Where new code goes
 
@@ -89,3 +104,4 @@ Fakes for ports live in the test files (see `tests/application/test_identify_eva
 - Streaming all of `train.parquet` for one library peaks at 4.8 GB RSS (MEASURED 2026-11-16), because every
   row group is decoded. Per-library cache files are the planned fix.
 - `cosine` is pure Python over matched pairs: fine for thousands of comparisons, not for millions.
+  Library search uses `cosine_many` instead.

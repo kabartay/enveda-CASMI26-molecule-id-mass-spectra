@@ -5,6 +5,9 @@ Usage::
     .venv/bin/python -m casmi check-submission submissions/x.csv
     .venv/bin/python -m casmi predict --out submissions/smoke.csv          # no generators: fallback only
     .venv/bin/python -m casmi holdout-stats --fold 0 --library enveda-np-examples
+    .venv/bin/python -m casmi build-library-index
+    .venv/bin/python -m casmi evaluate --fold 0 --name lib-max-10ppm
+    .venv/bin/python -m casmi compare runs/a.json runs/b.json
 
 ``CASMI_DATA`` overrides the data directory (``data/raw`` locally, the dataset mount on Kaggle).
 """
@@ -12,22 +15,34 @@ Usage::
 from __future__ import annotations
 
 import argparse
+import json
 import os
+import resource
 import sys
 import time
 from collections import Counter
+from dataclasses import asdict
 from pathlib import Path
 
 import polars as pl
 
 from casmi.adapters import structure_cache
+from casmi.adapters.library_index import LibraryIndex
+from casmi.adapters.library_search import AGGREGATIONS, LibrarySearchConfig, LibrarySearchGenerator
 from casmi.adapters.parquet_spectra import ParquetQuerySource, ParquetReferenceSource
+from casmi.adapters.rdkit_structures import RdkitKeyer
 from casmi.adapters.structure_cache import StructureCache
 from casmi.adapters.submission_csv import CsvSubmission, SubmissionError, read, validate
-from casmi.application.evaluate import build_holdout
+from casmi.application.evaluate import Evaluation, adoption_rule, build_holdout, evaluate
 from casmi.application.identify import IdentifyMolecules
+from casmi.domain.adducts import TEST_ADDUCTS
 
 KEY_CACHE = "structure_keys.parquet"
+LIBRARY_INDEX = "library_index"
+# References and held-out queries: drop spectra whose precursor disagrees with the label by more than
+# this (the test dropped inconsistent precursors; 4.7% of training rows exceed 20 ppm, docs/DATA.md).
+MAX_ABS_PPM = 20.0
+MIN_BASE_PEAK = 1000.0  # the test dropped spectra with a raw base peak below 1,000 counts
 
 
 def data_dir() -> Path:
@@ -50,7 +65,13 @@ def cmd_check_submission(args: argparse.Namespace) -> int:
 def cmd_predict(args: argparse.Namespace) -> int:
     """Run the identification pipeline on the test file and write a submission."""
     queries = ParquetQuerySource(data_dir() / "test.parquet").queries()
-    pipeline = IdentifyMolecules(generators=[])  # generators are added by OpenSpec changes
+    index_path = cache_dir() / LIBRARY_INDEX
+    if index_path.exists():
+        generators = [LibrarySearchGenerator(LibraryIndex.load(index_path), search_config(args))]
+    else:
+        print(f"warning: {index_path} missing, fallback only; run `python -m casmi build-library-index`")
+        generators = []
+    pipeline = IdentifyMolecules(generators=generators)
     predictions = pipeline(queries)
     CsvSubmission(args.out, [q.molecule_id for q in queries]).write(predictions)
     print(f"wrote {args.out}: {len(predictions)} molecules")
@@ -95,6 +116,111 @@ def cmd_holdout_stats(args: argparse.Namespace) -> int:
     return 0
 
 
+def peak_rss_gb() -> float:
+    """Peak resident memory of this process so far (macOS reports bytes, Linux kilobytes)."""
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return peak / 1e9 if sys.platform == "darwin" else peak / 1e6
+
+
+def search_config(args: argparse.Namespace) -> LibrarySearchConfig:
+    """Library-search settings from the command line."""
+    return LibrarySearchConfig(ppm=args.ppm, cosine_floor=args.floor, aggregation=args.aggregation)
+
+
+def cmd_build_library_index(args: argparse.Namespace) -> int:
+    """Clean and index every usable training spectrum once."""
+    structures = load_structures()
+    if structures is None:
+        return 1
+    start = time.time()
+    refs = ParquetReferenceSource(data_dir() / "train.parquet", max_abs_ppm=MAX_ABS_PPM, structures=structures)
+    index = LibraryIndex.build(refs.references())
+    index.save(cache_dir() / LIBRARY_INDEX)
+    print(
+        f"{index.n_spectra} spectra, {len(index.keys)} structures, {index.peak_mz.size} peaks in "
+        f"{time.time() - start:.0f} s; peak RSS {peak_rss_gb():.1f} GB"
+    )
+    return 0
+
+
+def cmd_evaluate(args: argparse.Namespace) -> int:
+    """Score the library-search pipeline on held-out timsTOF queries of one fold."""
+    start = time.time()
+    index = LibraryIndex.load(cache_dir() / LIBRARY_INDEX)
+    libs = args.query_lib or ["enveda-np-examples"]
+    refs = ParquetReferenceSource(
+        data_dir() / "train.parquet", max_abs_ppm=MAX_ABS_PPM, structures=load_structures()
+    ).references(libraries=libs)
+    holdout = build_holdout(refs, [args.fold], set(TEST_ADDUCTS), MIN_BASE_PEAK, args.max_queries)
+    if args.protocol == "class1":
+        allowed = index.mask_excluding(libs, [args.fold])
+    else:
+        allowed = index.mask_excluding_structures([args.fold])
+    in_library = index.structures_with_spectra(allowed)
+    loaded = time.time()
+    pipeline = IdentifyMolecules([LibrarySearchGenerator(index, search_config(args), allowed)])
+    predictions = pipeline(holdout.queries)
+    searched = time.time()
+    result = evaluate(holdout.answers, predictions, RdkitKeyer())
+    with_spectra = {m for m in holdout.answers if m in in_library}
+    known, unknown = result.subset(with_spectra), result.subset(set(holdout.answers) - with_spectra)
+    print(
+        f"fold {args.fold} {args.protocol} {'+'.join(libs)}: {len(holdout.queries)} molecules, "
+        f"MRR {result.mrr:.4f}, recall@25 {result.recall:.3f}\n"
+        f"  structure has library spectra: n={len(known.rr)} MRR {known.mrr:.4f} recall {known.recall:.3f}\n"
+        f"  structure has none:            n={len(unknown.rr)} MRR {unknown.mrr:.4f}\n"
+        f"  load {loaded - start:.0f} s, search {searched - loaded:.0f} s "
+        f"({(searched - loaded) / max(len(holdout.queries), 1):.2f} s/molecule), peak RSS {peak_rss_gb():.1f} GB"
+    )
+    if args.name:
+        out = Path("runs") / f"{args.name}.json"
+        out.parent.mkdir(exist_ok=True)
+        record = {
+            "fold": args.fold,
+            "protocol": args.protocol,
+            "query_libraries": libs,
+            "config": asdict(search_config(args)),
+            "max_queries": args.max_queries,
+            "mrr": result.mrr,
+            "recall": result.recall,
+            "rr": result.rr,
+            "folds": holdout.folds,
+            "has_library_spectra": sorted(with_spectra),
+        }
+        out.write_text(json.dumps(record, indent=1))
+        print(f"  wrote {out}")
+    return 0
+
+
+def cmd_compare(args: argparse.Namespace) -> int:
+    """Apply the adoption rule to two saved evaluation runs on the same molecules."""
+    current, candidate = (json.loads(Path(p).read_text()) for p in (args.current, args.candidate))
+    if set(current["rr"]) != set(candidate["rr"]):
+        print("REFUSED: the runs scored different molecules")
+        return 1
+    decision = adoption_rule(
+        Evaluation(current["rr"], current["mrr"]),
+        Evaluation(candidate["rr"], candidate["mrr"]),
+        {m: int(f) for m, f in current["folds"].items()},
+    )
+    g = decision.overall
+    folds = ", ".join(f"{f}: {v:+.4f}" for f, v in decision.per_fold.items())
+    print(
+        f"MRR {current['mrr']:.4f} -> {candidate['mrr']:.4f}; gain {g.mean_gain:+.4f} "
+        f"(95% CI {g.ci_low:+.4f} to {g.ci_high:+.4f}, n={g.n}); per fold {folds}; "
+        f"{'ADOPT' if decision.adopt else 'do not adopt'}"
+    )
+    return 0
+
+
+def add_search_arguments(p: argparse.ArgumentParser) -> None:
+    """Library-search options shared by ``predict`` and ``evaluate``."""
+    default = LibrarySearchConfig()
+    p.add_argument("--ppm", type=float, default=default.ppm, help="neutral-mass window (ppm)")
+    p.add_argument("--floor", type=float, default=default.cosine_floor, help="cosine floor")
+    p.add_argument("--aggregation", choices=AGGREGATIONS, default=default.aggregation)
+
+
 def main(argv: list[str] | None = None) -> int:
     """Parse arguments and dispatch to a command."""
     parser = argparse.ArgumentParser(prog="casmi")
@@ -107,6 +233,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("predict", help="write a submission for the test file")
     p.add_argument("--out", default="submissions/submission.csv")
+    add_search_arguments(p)
     p.set_defaults(func=cmd_predict)
 
     p = sub.add_parser("build-key-cache", help="metric key, formula and mass of every training SMILES")
@@ -118,6 +245,28 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--library", action="append", help="restrict to an ingest_lib (repeatable)")
     p.add_argument("--max-ppm", type=float, default=None)
     p.set_defaults(func=cmd_holdout_stats)
+
+    p = sub.add_parser("build-library-index", help="clean and index every training spectrum")
+    p.set_defaults(func=cmd_build_library_index)
+
+    p = sub.add_parser("evaluate", help="score library search on held-out timsTOF queries")
+    p.add_argument("--fold", type=int, default=0)
+    p.add_argument("--query-lib", action="append", help="library the queries come from (repeatable)")
+    p.add_argument(
+        "--protocol",
+        choices=["class1", "disjoint"],
+        default="class1",
+        help="class1 hides only the query libraries' spectra of the fold; disjoint hides the fold's structures",
+    )
+    p.add_argument("--max-queries", type=int, default=None)
+    p.add_argument("--name", help="save per-molecule scores to runs/NAME.json")
+    add_search_arguments(p)
+    p.set_defaults(func=cmd_evaluate)
+
+    p = sub.add_parser("compare", help="adoption rule on two saved runs")
+    p.add_argument("current")
+    p.add_argument("candidate")
+    p.set_defaults(func=cmd_compare)
 
     args = parser.parse_args(argv)
     return args.func(args)

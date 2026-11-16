@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from casmi.application.ports import StructureKeyer
@@ -27,19 +27,40 @@ class HoldoutSet:
     folds: dict[str, int]
 
 
-def build_holdout(references: Iterable[ReferenceSpectrum], folds: Sequence[int]) -> HoldoutSet:
-    """Group the reference spectra of structures in ``folds`` into one query per structure."""
+def build_holdout(
+    references: Iterable[ReferenceSpectrum],
+    folds: Sequence[int],
+    adducts: Collection[str] | None = None,
+    min_base_peak: float | None = None,
+    max_queries: int | None = None,
+) -> HoldoutSet:
+    """Group the reference spectra of structures in ``folds`` into one query per structure.
+
+    Args:
+        references: Labelled spectra to draw queries from.
+        folds: Folds whose structures become queries.
+        adducts: Keep only spectra with these adducts (the test uses ten).
+        min_base_peak: Drop spectra whose raw base peak is known and below this (the test used 1,000).
+        max_queries: Keep this many structures, the first by key order (keys are hash-like, so this
+            is a deterministic random sample).
+    """
     wanted = set(folds)
     spectra: dict[str, list] = defaultdict(list)
     answers: dict[str, str] = {}
     for ref in references:
+        s = ref.spectrum
+        if adducts is not None and s.adduct not in adducts:
+            continue
+        if min_base_peak is not None and s.base_peak_intensity is not None and s.base_peak_intensity < min_base_peak:
+            continue
         ik14 = ref.structure.ik14
         if fold_of(ik14) not in wanted:
             continue
-        spectra[ik14].append(ref.spectrum)
+        spectra[ik14].append(s)
         answers.setdefault(ik14, ref.structure.smiles)
-    queries = [MoleculeQuery(m, tuple(s)) for m, s in sorted(spectra.items())]
-    return HoldoutSet(queries, answers, {m: fold_of(m) for m in answers})
+    chosen = sorted(spectra)[:max_queries] if max_queries is not None else sorted(spectra)
+    queries = [MoleculeQuery(m, tuple(spectra[m])) for m in chosen]
+    return HoldoutSet(queries, {m: answers[m] for m in chosen}, {m: fold_of(m) for m in chosen})
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,6 +74,16 @@ class Evaluation:
 
     rr: dict[str, float]
     mrr: float
+
+    @property
+    def recall(self) -> float:
+        """Fraction of molecules whose answer is anywhere in the submitted list."""
+        return sum(r > 0 for r in self.rr.values()) / len(self.rr) if self.rr else 0.0
+
+    def subset(self, molecules: Collection[str]) -> Evaluation:
+        """The same scores restricted to ``molecules``."""
+        rr = {m: r for m, r in self.rr.items() if m in molecules}
+        return Evaluation(rr, mean_rr(rr))
 
 
 def evaluate(

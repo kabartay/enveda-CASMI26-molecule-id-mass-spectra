@@ -14,7 +14,13 @@ compared against, and the first real leaderboard submission.
   number of reference spectra.
 - A reference index built once per run (mass-sorted arrays per ionisation mode), kept within the
   machine's memory budget.
-- CLI `evaluate --generator library --fold F` reporting MRR per fold, recall@25 and timing.
+- CLI `evaluate --fold F --protocol class1|disjoint` reporting MRR, recall@25, MRR split by whether the
+  structure keeps library spectra, timing and peak RSS; `--name` saves per-molecule scores to `runs/`, and
+  `compare` applies the adoption rule to two saved runs.
+- Validation protocol (found while implementing): with structure-disjoint folds the answer is never in
+  the library, so library search scores 0 by construction. A class-1 test molecule is a new timsTOF
+  measurement of a structure with public spectra, so the `class1` protocol hides only the query
+  library's spectra of the held-out fold and keeps other libraries' spectra of the same structures.
 
 ## Non-goals
 
@@ -36,7 +42,7 @@ under 1 CPU hour. Measure before running all folds.
 - `candidate-generation`: how candidates are proposed from reference spectra.
 
 ### Modified Capabilities
-None.
+- `validation`: held-out queries keep only test-like spectra; two evaluation protocols.
 
 ## Impact
 
