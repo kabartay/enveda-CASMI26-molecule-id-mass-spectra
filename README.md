@@ -26,8 +26,10 @@ InChIKey14 matches the answer (RDKit 2026.03.3).
 ```bash
 uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python -r requirements-dev.txt
+uv pip install --python .venv/bin/python -e .
 kaggle competitions download enveda-CASMI26-molecule-id-mass-spectra -p data/raw
 (cd data/raw && unzip -o *.zip && rm *.zip)
+.venv/bin/python -m casmi build-key-cache --workers 6   # ~11 min, data/cache/structure_keys.parquet
 .venv/bin/python -m pytest
 ```
 

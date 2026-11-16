@@ -18,7 +18,7 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
 | Step | OpenSpec change | Status |
 |---|---|---|
 | Layered codebase, metric replica, data access, folds | `establish-clean-architecture` | archived 2026-11-16 |
-| Folds and matching on the metric key | `fold-on-metric-key` | open |
+| Folds and matching on the metric key | `fold-on-metric-key` | archived 2026-11-16 |
 | Library search baseline and first LB submission | `add-library-search-baseline` | open |
 | Validation set that looks like the hidden test (timsTOF, NP-like, test adducts, class mix) | not yet proposed | |
 | PubChem/COCONUT formula and mass index as a Kaggle dataset | not yet proposed | |
@@ -33,6 +33,7 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
 | 2026-11-16 | Folds by salted hash of the structure key, 5 folds | No fold file, works while streaming | `tests/domain/test_candidates_scoring_folds.py` |
 | 2026-11-16 | Adoption rule: paired bootstrap CI > 0 and every fold gains | Same rule as the filament entry; LB too coarse | `casmi.application.evaluate.adoption_rule` |
 | 2026-11-16 | Do not execute the downloaded metric notebook in tests | Downloaded code is untrusted; its doctest cases are copied by hand instead | |
+| 2026-11-16 | Folds and matching on the metric key, via a per-SMILES cache | Shipped-key folds split 1,265 tautomer groups the scorer merges across folds | `openspec/changes/archive/*-fold-on-metric-key`, docs/DATA.md |
 
 ## 4. Results
 
@@ -42,10 +43,15 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
 
 ## 5. Findings
 
-- 2026-11-16: the shipped `inchikey14` differs from the metric key for 108 of 2,000 sampled training
-  structures (5.4%, MEASURED). Matching must use the metric key.
-- 2026-11-16: `enveda-np-examples` fold 0 has 50 structures and 245 spectra (MEASURED, shipped-key folds).
-- 2026-11-16: streaming train for one library peaks at 4.8 GB RSS (MEASURED).
+- 2026-11-16: the shipped `inchikey14` differs from the metric key for 4,467 of 277,566 training SMILES
+  (1.6%, MEASURED on all; a first 2,000-row look said 5.4% but was not a random sample). 1,541 metric
+  keys merge 3,167 shipped keys; with shipped-key folds 1,265 of those groups were split across folds,
+  so a held-out query could find its own tautomer in the library. Details in docs/DATA.md.
+- 2026-11-16: `enveda-np-examples` fold 0 has 50 structures and 243 spectra with metric-key folds
+  (245 with shipped-key folds) (MEASURED).
+- 2026-11-16: streaming train for one library peaks at 4.8-5.1 GB RSS (MEASURED).
+- 2026-11-16: key cache build: 660 s wall with 6 workers, 0.47 GB RSS (MEASURED). RDKit keying: median
+  1.0 ms, p99 119 ms, max 0.56 s per SMILES (SUBSAMPLE of 2,000).
 
 ## 6. Ideas not yet tried
 

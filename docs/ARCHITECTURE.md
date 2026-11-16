@@ -48,15 +48,20 @@ Use cases:
 
 - `rdkit_structures.py`: the metric's key (stereo stripped, tautomer canonicalised, InChIKey14), warns
   if RDKit is not 2026.03.3; `formula_and_mass`.
-- `parquet_spectra.py`: test queries; training references streamed in 50,000-row record batches.
+- `structure_cache.py`: metric key, formula and monoisotopic mass of every training SMILES, built once
+  (`python -m casmi build-key-cache`) into `data/cache/structure_keys.parquet`.
+- `parquet_spectra.py`: test queries; training references streamed in 50,000-row record batches. Given a
+  `StructureCache`, references carry the metric key (used for folds and matching) and the mass.
 - `submission_csv.py`: write and read `submission.csv` with Kaggle's rejection rules.
 
 ### `casmi/interfaces`: composition root
 
 `cli.py` is the only place adapters are built and wired into use cases. `CASMI_DATA` points at the data
-directory (default `data/raw`), so the Kaggle notebook runs the same code.
+directory (default `data/raw`) and `CASMI_CACHE` at derived caches (default `data/cache`), so the Kaggle
+notebook runs the same code.
 
 ```bash
+.venv/bin/python -m casmi build-key-cache --workers 6
 .venv/bin/python -m casmi predict --out submissions/smoke.csv
 .venv/bin/python -m casmi check-submission submissions/smoke.csv
 .venv/bin/python -m casmi holdout-stats --fold 0 --library enveda-np-examples

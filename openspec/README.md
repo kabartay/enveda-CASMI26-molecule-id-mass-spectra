@@ -22,5 +22,5 @@ Context and rules: `config.yaml`. The experiment log with every number stays in 
 ## Count open tasks
 
 ```
-grep -c "^- \[ \]" openspec/changes/*/tasks.md 2>/dev/null | awk -F: '{s+=$2} END {print s+0" open tasks"}'
+cat openspec/changes/*/tasks.md 2>/dev/null | grep -c "^- \[ \]"
 ```

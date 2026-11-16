@@ -14,6 +14,7 @@ import numpy as np
 import polars as pl
 import pyarrow.parquet as pq
 
+from casmi.adapters.structure_cache import StructureCache
 from casmi.domain.folds import fold_of
 from casmi.domain.spectrum import MoleculeQuery, ReferenceSpectrum, Spectrum, Structure
 
@@ -69,16 +70,37 @@ class ParquetReferenceSource:
 
     Training rows have no ``spectrum_id``; each gets ``train:<row index>`` so it can be traced back.
 
+    With a ``StructureCache``, ``Structure.ik14`` is the metric key (folds and matching agree with
+    the scorer) and the mass is filled in; rows whose label RDKit cannot key are skipped. Without
+    one, the shipped ``inchikey14`` is used, which is not tautomer-canonical.
+
     Attributes:
         path: Parquet file.
         max_abs_ppm: Drop rows whose |precursor_error_ppm| exceeds this (None keeps all, including nulls).
         batch_size: Rows per record batch.
+        structures: Optional cache of metric keys, formulas and masses.
     """
 
-    def __init__(self, path: str | Path, max_abs_ppm: float | None = None, batch_size: int = 50_000) -> None:
+    def __init__(
+        self,
+        path: str | Path,
+        max_abs_ppm: float | None = None,
+        batch_size: int = 50_000,
+        structures: StructureCache | None = None,
+    ) -> None:
         self.path = Path(path)
         self.max_abs_ppm = max_abs_ppm
         self.batch_size = batch_size
+        self.structures = structures
+
+    def _structure(self, row: dict) -> Structure | None:
+        smiles = row["normalized_smiles"]
+        if self.structures is None:
+            return Structure(smiles, row["inchikey14"], row["molecular_formula"])
+        info = self.structures.get(smiles)
+        if info is None or info.key is None:
+            return None
+        return Structure(smiles, info.key, info.formula, info.monoisotopic_mass)
 
     def references(
         self,
@@ -102,11 +124,12 @@ class ParquetReferenceSource:
             if self.max_abs_ppm is not None:
                 frame = frame.filter(pl.col("precursor_error_ppm").abs() <= self.max_abs_ppm)
             for row in frame.iter_rows(named=True):
-                if excluded and _fold(row["inchikey14"]) in excluded:
+                structure = self._structure(row)
+                if structure is None or (excluded and _fold(structure.ik14) in excluded):
                     continue
                 yield ReferenceSpectrum(
                     spectrum=_spectrum(row, f"train:{row['_row']}"),
-                    structure=Structure(row["normalized_smiles"], row["inchikey14"], row["molecular_formula"]),
+                    structure=structure,
                     library=row["ingest_lib"],
                     precursor_error_ppm=row["precursor_error_ppm"],
                 )

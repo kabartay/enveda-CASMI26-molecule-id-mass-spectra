@@ -1,7 +1,8 @@
 ## Why
 
 Folds are hashed on the shipped `inchikey14`, but the metric matches on the tautomer-canonical key.
-On 2,000 training structures the two disagree for 108 (5.4%, MEASURED 2026-11-16). Two tautomers that
+A first look at 2,000 structures found 108 disagreements (5.4%); over all 277,566 training SMILES it is
+4,467 (1.6%, MEASURED 2026-11-16 after the cache was built). Two tautomers that
 the metric treats as one answer can therefore sit in different folds: one is held out while the other
 stays in the search library, so held-out MRR is optimistic for those structures, and a query's
 "answer" key can differ from the key its references carry.

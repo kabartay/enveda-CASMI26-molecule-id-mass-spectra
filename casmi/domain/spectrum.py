@@ -15,11 +15,13 @@ class Structure:
         smiles: Structure as SMILES (the training label is RDKit-standardised).
         ik14: First block of the InChIKey; the competition's identity key.
         formula: Molecular formula of the neutral structure, if known.
+        monoisotopic_mass: Neutral monoisotopic mass in Da, if known.
     """
 
     smiles: str
     ik14: str
     formula: str | None = None
+    monoisotopic_mass: float | None = None
 
 
 @dataclass(frozen=True, slots=True, eq=False)

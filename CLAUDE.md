@@ -22,7 +22,7 @@ Personal Kaggle entry (not Finkele work). Repository and chat are in English.
   New behaviour enters through a port in `casmi/application/ports.py`; wiring happens only in `casmi/interfaces/`.
 - New code gets type hints and docstrings. Lint with `.venv/bin/ruff check casmi tests scripts`.
 - Run tools with `.venv/bin/python` (Python 3.12). `.venv/bin/python -m pytest` before every commit.
-- Match and deduplicate on the metric key (`RdkitKeyer`), never on the shipped `inchikey14` column.
+- Match, deduplicate and fold on the metric key (`RdkitKeyer`, cached in data/cache/structure_keys.parquet), never on the shipped `inchikey14` column. Pass `structures=StructureCache.load(...)` to `ParquetReferenceSource`.
 
 ## Process
 

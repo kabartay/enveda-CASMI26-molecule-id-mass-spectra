@@ -1,0 +1,7 @@
+SMILES 277,566; without metric key 0
+metric key != shipped inchikey14: 4,467 SMILES
+unique shipped keys 275,810; unique metric keys 274,195
+metric keys covering >1 shipped key (tautomers the scorer merges): 1,541, spanning 3,167 shipped keys
+shipped keys split across >1 metric key: 11
+metric keys whose structures sat in >1 fold under shipped-key folds (leak): 1,265
+(shipped key, metric key) pairs that change fold: 3,520 of 275,821

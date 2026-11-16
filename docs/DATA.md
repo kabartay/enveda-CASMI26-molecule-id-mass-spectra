@@ -38,9 +38,26 @@ appear in other libraries.
 - Peaks per training spectrum: median 42, 75th percentile 164, max 73,318.
 - `|precursor_error_ppm|`: median 1.5, 90th percentile 5.0, 99th percentile 2,884. The tail is wrong
   labels or adducts; filter references (`ParquetReferenceSource(max_abs_ppm=...)`).
-- Shipped `inchikey14` versus the metric key (tautomer-canonical, stereo stripped): 1,892 of 2,000
-  sampled structures agree (94.6%). Match and deduplicate on the metric key only. Folds still hash the
-  shipped key; change `fold-on-metric-key` fixes that.
+
+## Metric key versus shipped `inchikey14`
+
+The shipped `inchikey14` is the plain InChIKey; the scorer compares the InChIKey14 after removing
+stereochemistry and canonicalising the tautomer. Over all 277,566 training SMILES (MEASURED 2026-11-16,
+`scripts/experiments/key_mismatch.py`, output in `docs/experiments/key_mismatch_2026-11-16.txt`):
+
+| Fact | Count |
+|---|---|
+| SMILES whose metric key differs from the shipped key | 4,467 (1.6%) |
+| Unique shipped keys / unique metric keys | 275,810 / 274,195 |
+| Metric keys that merge several shipped keys (tautomers the scorer treats as one answer) | 1,541, spanning 3,167 shipped keys |
+| Shipped keys split across more than one metric key | 11 |
+| Merged groups that shipped-key folds had split across folds | 1,265 |
+
+An earlier figure of 5.4% came from the first 2,000 unique keys, which are not a random sample.
+
+Consequences: match, deduplicate and fold on the metric key only. It is cached per SMILES in
+`data/cache/structure_keys.parquet` (`python -m casmi build-key-cache`; 660 s with 6 workers, 10 MB),
+and `ParquetReferenceSource(structures=...)` uses it.
 
 ## Memory
 
