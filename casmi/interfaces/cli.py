@@ -26,10 +26,11 @@ from pathlib import Path
 
 import polars as pl
 
-from casmi.adapters import structure_cache
+from casmi.adapters import coconut, structure_cache
 from casmi.adapters.library_index import LibraryIndex
 from casmi.adapters.library_search import AGGREGATIONS, LibrarySearchConfig, LibrarySearchGenerator
 from casmi.adapters.parquet_spectra import ParquetQuerySource, ParquetReferenceSource
+from casmi.adapters.pool_retrieval import CandidatePool, PoolRetrievalConfig, PoolRetrievalGenerator, TieredRanker
 from casmi.adapters.rdkit_structures import RdkitKeyer
 from casmi.adapters.structure_cache import StructureCache
 from casmi.adapters.submission_csv import CsvSubmission, SubmissionError, read, validate
@@ -38,6 +39,8 @@ from casmi.application.identify import IdentifyMolecules
 from casmi.domain.adducts import TEST_ADDUCTS
 
 KEY_CACHE = "structure_keys.parquet"
+COCONUT_CACHE = "coconut.parquet"
+COCONUT_CSV = Path("data/external/coconut/coconut_csv_lite-11-2026.csv")
 LIBRARY_INDEX = "library_index"
 # References and held-out queries: drop spectra whose precursor disagrees with the label by more than
 # this (the test dropped inconsistent precursors; 4.7% of training rows exceed 20 ppm, docs/DATA.md).
@@ -66,12 +69,19 @@ def cmd_predict(args: argparse.Namespace) -> int:
     """Run the identification pipeline on the test file and write a submission."""
     queries = ParquetQuerySource(data_dir() / "test.parquet").queries()
     index_path = cache_dir() / LIBRARY_INDEX
+    generators: list = []
+    ranker = None
+    index = None
     if index_path.exists():
-        generators = [LibrarySearchGenerator(LibraryIndex.load(index_path), search_config(args))]
+        index = LibraryIndex.load(index_path)
+        generators.append(LibrarySearchGenerator(index, search_config(args)))
     else:
-        print(f"warning: {index_path} missing, fallback only; run `python -m casmi build-library-index`")
-        generators = []
-    pipeline = IdentifyMolecules(generators=generators)
+        print(f"warning: {index_path} missing; run `python -m casmi build-library-index`")
+    pool = load_pool(index) if args.pool else None
+    if pool is not None:
+        generators.append(PoolRetrievalGenerator(pool, PoolRetrievalConfig(ppm=args.ppm)))
+        ranker = TieredRanker()
+    pipeline = IdentifyMolecules(generators=generators, ranker=ranker)
     predictions = pipeline(queries)
     CsvSubmission(args.out, [q.molecule_id for q in queries]).write(predictions)
     print(f"wrote {args.out}: {len(predictions)} molecules")
@@ -101,6 +111,17 @@ def cmd_build_key_cache(args: argparse.Namespace) -> int:
     print(
         f"{table.height} SMILES in {time.time() - start:.0f} s; {unparsed} without key; "
         f"{differs} with metric key != shipped inchikey14"
+    )
+    return 0
+
+
+def cmd_build_coconut_cache(args: argparse.Namespace) -> int:
+    """Key every COCONUT row (parent molecule, metric key, formula, mass) and keep one row per key."""
+    start = time.time()
+    table, n_rows, unkeyed = coconut.build(args.csv, cache_dir() / COCONUT_CACHE, args.workers)
+    print(
+        f"{n_rows} COCONUT rows in {time.time() - start:.0f} s; {unkeyed} without key; "
+        f"{table.height} distinct metric keys; peak RSS {peak_rss_gb():.1f} GB"
     )
     return 0
 
@@ -143,14 +164,27 @@ def cmd_build_library_index(args: argparse.Namespace) -> int:
     return 0
 
 
+def load_pool(index: LibraryIndex | None) -> CandidatePool | None:
+    """COCONUT cache plus the indexed training structures, or ``None`` (with a warning) without the cache."""
+    path = cache_dir() / COCONUT_CACHE
+    if not path.exists():
+        print(f"warning: {path} missing; run `python -m casmi build-coconut-cache`")
+        return None
+    return CandidatePool.build(pl.read_parquet(path), index)
+
+
 def library_evaluation(
     index: LibraryIndex,
     holdout: HoldoutSet,
     config: LibrarySearchConfig,
     protocol: str,
     hidden_libs: list[str],
+    pool: CandidatePool | None = None,
 ) -> tuple[Evaluation, set[str]]:
-    """Score library search fold by fold, each fold with its own mask, on one held-out set.
+    """Score library search (and pool retrieval, if given) fold by fold, each fold with its own mask.
+
+    A training structure left with no spectra by the fold's mask is hidden from the pool's training
+    part too: it loses the ``measured`` prior and stays proposable only if COCONUT holds it.
 
     Returns:
         The evaluation over all molecules and the molecules whose structure keeps library spectra.
@@ -164,7 +198,13 @@ def library_evaluation(
             allowed = index.mask_excluding_structures([fold])
         in_library = index.structures_with_spectra(allowed)
         queries = [q for q in holdout.queries if holdout.folds[q.molecule_id] == fold]
-        predictions |= IdentifyMolecules([LibrarySearchGenerator(index, config, allowed)])(queries)
+        generators: list = [LibrarySearchGenerator(index, config, allowed)]
+        ranker = None
+        if pool is not None:
+            hidden = set(index.keys) - in_library
+            generators.append(PoolRetrievalGenerator(pool, PoolRetrievalConfig(ppm=config.ppm), hidden))
+            ranker = TieredRanker()
+        predictions |= IdentifyMolecules(generators, ranker)(queries)
         with_spectra |= {q.molecule_id for q in queries if q.molecule_id in in_library}
     return evaluate(holdout.answers, predictions, RdkitKeyer()), with_spectra
 
@@ -179,16 +219,18 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
         data_dir() / "train.parquet", max_abs_ppm=MAX_ABS_PPM, structures=load_structures()
     ).references(libraries=libs)
     holdout = build_holdout(refs, folds, set(TEST_ADDUCTS), MIN_BASE_PEAK, args.max_queries)
+    pool = load_pool(index) if args.pool else None
     hidden_libs = libs + (args.hide_lib or [])
     print(
-        f"folds {folds} {args.protocol} queries {'+'.join(libs)} hidden {'+'.join(hidden_libs)}: "
+        f"folds {folds} {args.protocol}{' +pool' if pool else ''} queries {'+'.join(libs)} "
+        f"hidden {'+'.join(hidden_libs)}: "
         f"{len(holdout.queries)} molecules, loaded in {time.time() - start:.0f} s"
     )
     for aggregation in args.aggregation or [LibrarySearchConfig().aggregation]:
         for ppm in args.ppm or [LibrarySearchConfig().ppm]:
             config = LibrarySearchConfig(ppm=ppm, cosine_floor=args.floor, aggregation=aggregation)
             began = time.time()
-            result, with_spectra = library_evaluation(index, holdout, config, args.protocol, hidden_libs)
+            result, with_spectra = library_evaluation(index, holdout, config, args.protocol, hidden_libs, pool)
             elapsed = time.time() - began
             known = result.subset(with_spectra)
             unknown = result.subset(set(holdout.answers) - with_spectra)
@@ -213,6 +255,7 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
                     "query_libraries": libs,
                     "hidden_libraries": hidden_libs,
                     "config": asdict(config),
+                    "pool": pool is not None,
                     "max_queries": args.max_queries,
                     "mrr": result.mrr,
                     "recall": result.recall,
@@ -252,6 +295,7 @@ def add_search_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument("--ppm", type=float, default=default.ppm, help="neutral-mass window (ppm)")
     p.add_argument("--floor", type=float, default=default.cosine_floor, help="cosine floor")
     p.add_argument("--aggregation", choices=AGGREGATIONS, default=default.aggregation)
+    p.add_argument("--pool", action="store_true", help="add COCONUT + training pool retrieval (tiered merge)")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -272,6 +316,11 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("build-key-cache", help="metric key, formula and mass of every training SMILES")
     p.add_argument("--workers", type=int, default=6)
     p.set_defaults(func=cmd_build_key_cache)
+
+    p = sub.add_parser("build-coconut-cache", help="metric key, formula and mass of every COCONUT structure")
+    p.add_argument("--csv", type=Path, default=COCONUT_CSV)
+    p.add_argument("--workers", type=int, default=6)
+    p.set_defaults(func=cmd_build_coconut_cache)
 
     p = sub.add_parser("holdout-stats", help="size of a held-out fold")
     p.add_argument("--fold", type=int, default=0)
@@ -299,6 +348,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--ppm", type=float, action="append", help="neutral-mass window (repeatable; default 10)")
     p.add_argument("--aggregation", choices=AGGREGATIONS, action="append", help="repeatable; default max")
     p.add_argument("--floor", type=float, default=LibrarySearchConfig().cosine_floor, help="cosine floor")
+    p.add_argument("--pool", action="store_true", help="add COCONUT + training pool retrieval (tiered merge)")
     p.set_defaults(func=cmd_evaluate)
 
     p = sub.add_parser("compare", help="adoption rule on two saved runs")

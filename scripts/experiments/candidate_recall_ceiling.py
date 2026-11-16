@@ -8,7 +8,9 @@ Keys: COCONUT's own ``standard_inchi_key`` first block against the training metr
 for tautomers and salts, so the shares are a proxy (the metric key differs from an InChIKey first block
 for 1.6% of training SMILES); the proper metric keys of COCONUT come with the retrieval change.
 
-Usage: .venv/bin/python scripts/experiments/candidate_recall_ceiling.py [--coconut PATH] [--ppm 10]
+With ``--metric-keys`` the COCONUT side uses the metric keys of ``build-coconut-cache`` instead.
+
+Usage: .venv/bin/python scripts/experiments/candidate_recall_ceiling.py [--coconut PATH] [--ppm 10] [--metric-keys]
 """
 
 from __future__ import annotations
@@ -21,7 +23,7 @@ import numpy as np
 import polars as pl
 
 from casmi.adapters.library_index import LibraryIndex
-from casmi.interfaces.cli import LIBRARY_INDEX, cache_dir
+from casmi.interfaces.cli import COCONUT_CACHE, LIBRARY_INDEX, cache_dir
 
 DEFAULT_COCONUT = Path("data/external/coconut/coconut_csv_lite-11-2026.csv")
 
@@ -40,6 +42,13 @@ def coconut_table(path: Path) -> pl.DataFrame:
     )
 
 
+def coconut_metric_keys() -> pl.DataFrame:
+    """COCONUT metric keys and masses from the cache written by ``build-coconut-cache``."""
+    return pl.read_parquet(cache_dir() / COCONUT_CACHE, columns=["key", "monoisotopic_mass"]).rename(
+        {"key": "ik14", "monoisotopic_mass": "mass"}
+    )
+
+
 def libraries_per_structure(index: LibraryIndex) -> list[set[str]]:
     """For each indexed structure, the libraries that hold at least one of its spectra."""
     libs: list[set[str]] = [set() for _ in range(len(index.keys))]
@@ -53,12 +62,13 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--coconut", type=Path, default=DEFAULT_COCONUT)
     parser.add_argument("--ppm", type=float, default=10.0)
+    parser.add_argument("--metric-keys", action="store_true", help="use the COCONUT cache's metric keys")
     args = parser.parse_args()
 
-    coconut = coconut_table(args.coconut)
+    coconut = coconut_metric_keys() if args.metric_keys else coconut_table(args.coconut)
     in_coconut = set(coconut["ik14"].to_list())
     masses = np.sort(coconut["mass"].to_numpy())
-    print(f"COCONUT: {coconut.height} distinct InChIKey first blocks")
+    print(f"COCONUT: {coconut.height} distinct {'metric keys' if args.metric_keys else 'InChIKey first blocks'}")
 
     index = LibraryIndex.load(cache_dir() / LIBRARY_INDEX)
     libs = libraries_per_structure(index)
