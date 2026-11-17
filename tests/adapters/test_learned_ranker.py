@@ -1,0 +1,73 @@
+"""Learned ranker on synthetic dumps where one feature reveals the answer."""
+
+from __future__ import annotations
+
+import numpy as np
+import polars as pl
+import pytest
+
+from casmi.adapters import learned_ranker as lr
+from casmi.domain.candidates import Candidate
+from casmi.domain.spectrum import MoleculeQuery, Spectrum
+
+
+def _dump(n_molecules: int = 200, n_candidates: int = 20, seed: int = 0) -> pl.DataFrame:
+    """Candidates whose generator score is noise; the answer has the highest frag_explained."""
+    rng = np.random.default_rng(seed)
+    rows = []
+    for m in range(n_molecules):
+        answer = int(rng.integers(n_candidates))
+        for c in range(n_candidates):
+            rows.append(
+                {
+                    "molecule": f"m{m}",
+                    "fold": m % 5,
+                    "key": f"k{m}_{c}",
+                    "source": "pool",
+                    "score": float(rng.normal()),
+                    "label": c == answer,
+                    "frag_explained": float(rng.uniform(0.0, 0.5) + (0.5 if c == answer else 0.0)),
+                }
+            )
+    return pl.DataFrame(rows)
+
+
+def test_relative_features_fill_and_compare() -> None:
+    rows = lr.with_relative_features(_dump(2, 3))
+    assert set(lr.feature_names()) <= set(rows.columns)
+    assert rows["analog_score"].sum() == 0.0  # absent feature filled with 0
+    best = rows.group_by("molecule").agg(pl.col("frag_explained_gap").max())
+    assert (best["frag_explained_gap"] == 0.0).all()
+
+
+def test_cross_fold_learns_the_revealing_feature() -> None:
+    rows = lr.cross_fold(_dump(), seeds=(0,))
+    learned = lr.reciprocal_ranks(rows, "learned")
+    noise = lr.reciprocal_ranks(rows, "score")
+    assert np.mean(list(learned.values())) > 0.95
+    assert np.mean(list(noise.values())) < 0.4
+
+
+def test_reciprocal_ranks_zero_beyond_25() -> None:
+    rows = pl.DataFrame(
+        {"molecule": ["m"] * 30, "label": [i == 29 for i in range(30)], "s": [float(-i) for i in range(30)]}
+    )
+    assert lr.reciprocal_ranks(rows, "s") == {"m": 0.0}
+
+
+def test_save_load_and_rank(tmp_path) -> None:
+    models = lr.train(lr.with_relative_features(_dump(50)), seeds=(0,), rounds=20)
+    lr.save(models, tmp_path)
+    ranker = lr.LearnedRanker(lr.load(tmp_path))
+    good = Candidate("C", "A", 0.0, "pool", {"frag_explained": 0.95})
+    bad = Candidate("CC", "B", 1.0, "pool", {"frag_explained": 0.1})
+    query = MoleculeQuery("q", (Spectrum("s", np.array([100.0]), np.array([1.0]), 200.0, "[M+H]+", "positive"),))
+    out = {c.key: c.score for c in ranker.rank(query, [good, bad])}
+    assert out["A"] > out["B"]
+
+
+def test_load_refuses_other_features(tmp_path) -> None:
+    lr.save(lr.train(lr.with_relative_features(_dump(20)), seeds=(0,), rounds=5), tmp_path)
+    (tmp_path / "features.json").write_text('["other"]')
+    with pytest.raises(ValueError):
+        lr.load(tmp_path)

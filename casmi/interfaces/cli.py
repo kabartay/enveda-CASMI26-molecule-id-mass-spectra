@@ -27,7 +27,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from casmi.adapters import coconut, structure_cache
+from casmi.adapters import coconut, learned_ranker, structure_cache
 from casmi.adapters.analogs import AnalogScorer, Representatives
 from casmi.adapters.fragments import FragmentScorer
 from casmi.adapters.library_index import LibraryIndex
@@ -40,9 +40,11 @@ from casmi.adapters.submission_csv import CsvSubmission, SubmissionError, read, 
 from casmi.application.evaluate import Evaluation, HoldoutSet, adoption_rule, build_holdout, evaluate
 from casmi.application.identify import IdentifyMolecules, RankerChain
 from casmi.domain.adducts import TEST_ADDUCTS
+from casmi.domain.candidates import MAX_RANK
 
 KEY_CACHE = "structure_keys.parquet"
 COCONUT_CACHE = "coconut.parquet"
+DUMP_RANK = 200
 COCONUT_CSV = Path("data/external/coconut/coconut_csv_lite-11-2026.csv")
 LIBRARY_INDEX = "library_index"
 # References and held-out queries: drop spectra whose precursor disagrees with the label by more than
@@ -85,7 +87,7 @@ def cmd_predict(args: argparse.Namespace) -> int:
         generators.append(
             PoolRetrievalGenerator(pool, PoolRetrievalConfig(ppm=args.ppm, mass_offset_ppm=args.mass_offset))
         )
-        ranker = pool_ranker(args.frag_weight, args.analog_weight, index, None, args.mass_offset)
+        ranker = pool_ranker(args.frag_weight, args.analog_weight, index, None, args.mass_offset, args.ranker)
     pipeline = IdentifyMolecules(generators=generators, ranker=ranker)
     predictions = pipeline(queries)
     CsvSubmission(args.out, [q.molecule_id for q in queries]).write(predictions)
@@ -181,6 +183,7 @@ def pool_ranker(
     index: LibraryIndex | None = None,
     allowed: np.ndarray | None = None,
     mass_offset_ppm: float = 0.0,
+    learned: Path | None = None,
 ) -> RankerChain:
     """Rescoring of pool candidates (analogues, then fragments, when their weight > 0), then the tiered merge."""
     rankers: list = []
@@ -189,7 +192,10 @@ def pool_ranker(
         rankers.append(AnalogScorer(index, reps, weight=analog_weight, mass_offset_ppm=mass_offset_ppm))
     if frag_weight > 0:
         rankers.append(FragmentScorer(weight=frag_weight))
-    return RankerChain([*rankers, TieredRanker()])
+    rankers.append(TieredRanker())
+    if learned is not None:
+        rankers.append(learned_ranker.LearnedRanker(learned_ranker.load(learned), max_candidates=DUMP_RANK))
+    return RankerChain(rankers)
 
 
 def load_pool(index: LibraryIndex | None) -> CandidatePool | None:
@@ -210,11 +216,14 @@ def library_evaluation(
     pool: CandidatePool | None = None,
     frag_weight: float = 0.0,
     analog_weight: float = 0.0,
+    dump: list[dict] | None = None,
 ) -> tuple[Evaluation, set[str]]:
     """Score library search (and pool retrieval, if given) fold by fold, each fold with its own mask.
 
     A training structure left with no spectra by the fold's mask is hidden from the pool's training
     part too: it loses the ``measured`` prior and stays proposable only if COCONUT holds it.
+    With ``dump``, every merged candidate (up to ``DUMP_RANK`` per molecule) is appended to it as a row
+    of features, fold, rank and label (key equals the answer), for training a ranker.
 
     Returns:
         The evaluation over all molecules and the molecules whose structure keeps library spectra.
@@ -238,7 +247,17 @@ def library_evaluation(
                 )
             )
             ranker = pool_ranker(frag_weight, analog_weight, index, allowed, config.mass_offset_ppm)
-        predictions |= IdentifyMolecules(generators, ranker)(queries)
+        if dump is None:
+            predictions |= IdentifyMolecules(generators, ranker)(queries)
+        else:
+            wide = IdentifyMolecules(generators, ranker, max_rank=DUMP_RANK)
+            for q in queries:
+                ranked = wide.candidates_for(q)
+                predictions[q.molecule_id] = [c.smiles for c in ranked[:MAX_RANK]] or [wide.fallback_smiles]
+                for rank, c in enumerate(ranked):
+                    row = {"molecule": q.molecule_id, "fold": fold, "key": c.key, "source": c.source}
+                    row |= {"rank": rank, "score": c.score, "label": c.key == q.molecule_id, **c.features}
+                    dump.append(row)
         with_spectra |= {q.molecule_id for q in queries if q.molecule_id in in_library}
     return evaluate(holdout.answers, predictions, RdkitKeyer()), with_spectra
 
@@ -270,10 +289,24 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
                 mass_offset_ppm=args.mass_offset,
             )
             began = time.time()
+            dump: list[dict] | None = [] if args.dump_features else None
             result, with_spectra = library_evaluation(
-                index, holdout, config, args.protocol, hidden_libs, pool, args.frag_weight, args.analog_weight
+                index,
+                holdout,
+                config,
+                args.protocol,
+                hidden_libs,
+                pool,
+                args.frag_weight,
+                args.analog_weight,
+                dump,
             )
             elapsed = time.time() - began
+            if dump is not None:
+                out = Path(args.dump_features)
+                out.parent.mkdir(parents=True, exist_ok=True)
+                pl.DataFrame(dump, infer_schema_length=None).write_parquet(out)
+                print(f"  wrote {len(dump)} candidate rows to {out}")
             known = result.subset(with_spectra)
             unknown = result.subset(set(holdout.answers) - with_spectra)
             by_fold = {f: result.subset({m for m, g in holdout.folds.items() if g == f}).mrr for f in folds}
@@ -333,6 +366,37 @@ def cmd_compare(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_train_ranker(args: argparse.Namespace) -> int:
+    """Leave-one-fold-out LightGBM ranker on a feature dump; writes a run file for ``compare``.
+
+    ``--run`` is the evaluation run that produced the dump: its molecules (including those with no
+    candidate, which score 0) and folds define the comparison. ``--save`` trains on every fold and
+    writes the models for ``predict``.
+    """
+    rows = pl.read_parquet(args.dump)
+    run = json.loads(Path(args.run).read_text())
+    start = time.time()
+    scored = learned_ranker.cross_fold(rows, seeds=range(args.seeds))
+    rr = {m: 0.0 for m in run["rr"]} | learned_ranker.reciprocal_ranks(scored, "learned")
+    mrr = float(np.mean(list(rr.values())))
+    print(
+        f"{len(run['rr'])} molecules, {rows.height} candidate rows: MRR {run['mrr']:.4f} -> {mrr:.4f} "
+        f"(leave-one-fold-out, {time.time() - start:.0f} s)"
+    )
+    if args.name:
+        out = Path("runs") / f"{args.name}.json"
+        out.write_text(
+            json.dumps({**run, "ranker": "lightgbm", "dump": str(args.dump), "mrr": mrr, "rr": rr}, indent=1)
+        )
+        print(f"wrote {out}")
+    if args.save:
+        learned_ranker.save(
+            learned_ranker.train(learned_ranker.with_relative_features(rows), range(args.seeds)), args.save
+        )
+        print(f"saved models to {args.save}")
+    return 0
+
+
 def add_search_arguments(p: argparse.ArgumentParser) -> None:
     """Library-search options shared by ``predict`` and ``evaluate``."""
     default = LibrarySearchConfig()
@@ -344,6 +408,7 @@ def add_search_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument("--mass-offset", type=float, default=0.0, help="instrument precursor offset (ppm)")
     p.add_argument("--analog-weight", type=float, default=0.0, help="analogue propagation weight (pool; 0 = off)")
     p.add_argument("--pool", action="store_true", help="add COCONUT + training pool retrieval (tiered merge)")
+    p.add_argument("--ranker", type=Path, help="LightGBM models from train-ranker --save (with --pool)")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -398,10 +463,19 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--floor", type=float, default=LibrarySearchConfig().cosine_floor, help="cosine floor")
     p.add_argument("--pool", action="store_true", help="add COCONUT + training pool retrieval (tiered merge)")
     p.add_argument("--similarity", choices=SIMILARITIES, default="cosine")
+    p.add_argument("--dump-features", help="write every merged candidate's features and label to this parquet")
     p.add_argument("--frag-weight", type=float, default=0.0, help="fragment explanation weight (pool; 0 = off)")
     p.add_argument("--mass-offset", type=float, default=0.0, help="instrument precursor offset (ppm)")
     p.add_argument("--analog-weight", type=float, default=0.0, help="analogue propagation weight (pool; 0 = off)")
     p.set_defaults(func=cmd_evaluate)
+
+    p = sub.add_parser("train-ranker", help="leave-one-fold-out LightGBM ranker on a feature dump")
+    p.add_argument("--dump", required=True, help="parquet from evaluate --dump-features")
+    p.add_argument("--run", required=True, help="the evaluate run (runs/NAME.json) that wrote the dump")
+    p.add_argument("--name", help="save per-molecule scores to runs/NAME.json")
+    p.add_argument("--save", help="train on every fold and write the models to this directory")
+    p.add_argument("--seeds", type=int, default=4)
+    p.set_defaults(func=cmd_train_ranker)
 
     p = sub.add_parser("compare", help="adoption rule on two saved runs")
     p.add_argument("current")
