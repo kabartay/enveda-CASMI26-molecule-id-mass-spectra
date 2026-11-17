@@ -169,6 +169,13 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   A7 leader-safe rank 1 on top of A6: tau 0.8 0.789 (-0.036, CI -0.052 to -0.019), tau 0.9 0.806 (-0.019, CI -0.030
   to -0.009): do not adopt. A high-cosine library match to a training analogue is often wrong for a class-2
   molecule (disjoint 0.757 -> 0.683 at tau 0.8), and A6 already keeps class1 at 0.89.
+- 2026-11-17: pool checks batch 3 (`pool_checks_3.sh`, disjoint, MEASURED). A8a PubChemLite as extra candidates
+  without popularity: 0.1717 -> 0.1715 (-0.0002): no gain on np-examples, which are already 99.6% in COCONUT; its
+  value is for queries outside COCONUT (riken, mona). A8b popularity log(1 + PubMed) + log(1 + patents) on top:
+  weight 0.1 0.231 (+0.059, CI +0.044 to +0.077), weight 0.3 0.233 (+0.062, CI +0.044 to +0.082), every fold gains
+  at both: ADOPT, weight 0.1 (same gain, smaller weight; the two were not compared head to head). The same caveat
+  as COCONUT entries applies: np-examples are well-known compounds, and popularity rewards exactly that. In the
+  final pipeline popularity enters A6 as a feature (`pool_popularity`), so A6 is retrained with it.
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 
