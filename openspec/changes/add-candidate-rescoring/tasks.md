@@ -22,7 +22,7 @@
 ## 3. Adopt and submit
 
 - [x] 3.1 Combine the adopted options; retrain A6 on their dump; record in DESIGN.md: mixed 0.904 (class1 0.912, disjoint 0.897); A10 after A6 -0.010, dropped
-- [ ] 3.2 Kaggle dry run with the adopted pipeline; owner approves; submit; record public LB
+- [x] 3.2 Kaggle dry run with the adopted pipeline; owner approves; submit; record public LB: 0.219 (2026-11-17)
 
 ## 4. Docs
 

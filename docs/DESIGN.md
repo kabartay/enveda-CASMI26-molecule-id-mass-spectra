@@ -47,6 +47,7 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
 | 2026-11-16 | library search, max, 5 / 20 ppm | same | 0.8793 / 0.8954 | both significantly worse than 10 ppm |
 | 2026-11-16 | library search, max, 10 ppm | enveda-180, 5 folds, class1, 1,000 | 0.0095 | 988 structures have no other-library spectra |
 | 2026-11-16 | library search, max, 10 ppm (kernel v2, `667b2cb`) | public LB | 0.142 | first submission; public notebooks 0.482-0.489, median 0.433 |
+| 2026-11-17 | pool + A2 A3 A4 A8 A9 + A6 ranker (kernel v3, `a433ae3`) | public LB | 0.219 | +0.077; check set (mixed) 0.904; public A3 + A4 + GBDT reached 0.266 |
 | 2026-11-17 | library search, entropy similarity (A1), max, 10 ppm | np-examples, 5 folds, class1, 250 | 0.9181 | +0.018, CI +0.003 to +0.035; folds 1 (-0.010) and 4 (-0.008) lose: not adopted |
 | 2026-11-17 | library search, max, mass offset +1.5 ppm, 7 ppm window (A2) | same | 0.8982 | -0.002, CI -0.011 to +0.004: not adopted for class 1; re-test on the pool, where the window size matters |
 
@@ -206,7 +207,13 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   lower. The LB is the test of how much transfers.
 - 2026-11-17: the adopted pipeline ran end to end on the 400 test molecules: locally 2,303 s for `predict` (peak RSS
   4.4 GB), on Kaggle (kernel version 3) 3,343 s for `predict` and about 95 min in all; the two submissions are
-  identical. Submitted 2026-11-17 with the owner's approval; public LB pending.
+  identical. Submitted 2026-11-17 with the owner's approval: public LB 0.219 (MEASURED), from 0.142.
+- 2026-11-17: the check set does not predict the LB. Mixed check 0.904 against LB 0.219; the public pipeline with
+  the same three steps (analogues, fragments, GBDT) reports 0.266, so ours transfers worse. Likely cause: A6 learned
+  np-examples' bias (well-known, well-annotated COCONUT compounds: popularity, COCONUT entries, annotation level
+  dominate the zero-spectra split), which the hidden test does not share to the same degree. The public ladder
+  (fingerprint network +0.03 to +0.07 on the LB) also suggests A5 was rejected by a biased check, not on merit.
+  Next: an LB-calibrated check (step 6), and LB ablations of the prior features, before more offline tuning.
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 

@@ -16,8 +16,8 @@
 
 ## 4. Submission
 
-- [ ] 4.1 COCONUT cache as a private Kaggle dataset (owner approves); notebook attaches it; dry run
-- [ ] 4.2 Owner approves; submit; record public LB
+- [x] 4.1 COCONUT cache as a private Kaggle dataset (owner approves); notebook attaches it; dry run: casmi-extra (private), kernel v3, output identical to local
+- [x] 4.2 Owner approves; submit; record public LB: 0.219 (2026-11-17)
 
 ## 5. Docs
 
