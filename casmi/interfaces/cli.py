@@ -27,7 +27,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from casmi.adapters import coconut, learned_ranker, pubchemlite, structure_cache
+from casmi.adapters import coconut, external_library, learned_ranker, network, pubchemlite, structure_cache
 from casmi.adapters.analogs import AnalogScorer, Representatives
 from casmi.adapters.fragments import FragmentScorer
 from casmi.adapters.library_index import LibraryIndex
@@ -52,6 +52,9 @@ from casmi.domain.candidates import MAX_RANK
 KEY_CACHE = "structure_keys.parquet"
 COCONUT_CACHE = "coconut.parquet"
 DUMP_RANK = 200
+EXTERNAL_INDEX = "external_index"
+MASSBANK_MSP = Path("data/external/massbank/MassBank_NISTformat.msp")
+MASSBANK_JSON = Path("data/external/massbank/MassBank.json")
 COCONUT_CSV = Path("data/external/coconut/coconut_csv_lite-11-2026.csv")
 LIBRARY_INDEX = "library_index"
 # References and held-out queries: drop spectra whose precursor disagrees with the label by more than
@@ -87,6 +90,9 @@ def cmd_predict(args: argparse.Namespace) -> int:
     if index_path.exists():
         index = LibraryIndex.load(index_path)
         generators.append(LibrarySearchGenerator(index, search_config(args)))
+    external = load_external() if args.external else None
+    if external is not None:
+        generators.append(LibrarySearchGenerator(external, search_config(args)))
     else:
         print(f"warning: {index_path} missing; run `python -m casmi build-library-index`")
     pool = load_pool(index, args.pubchemlite) if args.pool else None
@@ -105,7 +111,13 @@ def cmd_predict(args: argparse.Namespace) -> int:
             args.frag_weight, args.analog_weight, index, None, args.mass_offset, args.ranker, args.leader_tau
         )
     pipeline = IdentifyMolecules(generators=generators, ranker=ranker)
-    predictions = pipeline(queries)
+    if args.network_lam > 0:
+        lists = network.rerank(
+            {q.molecule_id: pipeline.candidates_for(q) for q in queries}, network.links(queries), lam=args.network_lam
+        )
+        predictions = {m: [c.smiles for c in cands] or [pipeline.fallback_smiles] for m, cands in lists.items()}
+    else:
+        predictions = pipeline(queries)
     CsvSubmission(args.out, [q.molecule_id for q in queries]).write(predictions)
     print(f"wrote {args.out}: {len(predictions)} molecules")
     return 0
@@ -217,6 +229,29 @@ def pool_ranker(
     return RankerChain(rankers)
 
 
+def load_external() -> LibraryIndex | None:
+    """The external library index (A9), or ``None`` with a warning when it has not been built."""
+    path = cache_dir() / EXTERNAL_INDEX
+    if not (path / "meta.json").exists():
+        print(f"warning: {path} missing; run `python -m casmi build-external-index`")
+        return None
+    return LibraryIndex.load(path)
+
+
+def cmd_build_external_index(args: argparse.Namespace) -> int:
+    """Index the permissively licensed MS2 records of a MassBank release (A9)."""
+    start = time.time()
+    allowed = external_library.allowed_records(args.json)
+    refs = external_library.read_msp(args.msp, allowed, args.library)
+    index = LibraryIndex.build(refs)
+    index.save(cache_dir() / EXTERNAL_INDEX)
+    print(
+        f"{len(allowed)} permissive records, {len(refs)} usable MS2 spectra, {index.n_spectra} indexed, "
+        f"{len(index.keys)} structures in {time.time() - start:.0f} s"
+    )
+    return 0
+
+
 def load_pool(index: LibraryIndex | None, with_pubchemlite: bool = False) -> CandidatePool | None:
     """COCONUT cache, the indexed training structures and optionally PubChemLite; ``None`` without the cache."""
     path = cache_dir() / COCONUT_CACHE
@@ -238,6 +273,8 @@ def library_evaluation(
     analog_weight: float = 0.0,
     dump: list[dict] | None = None,
     popularity_weight: float = 0.0,
+    external: LibraryIndex | None = None,
+    network_lam: float = 0.0,
 ) -> tuple[Evaluation, set[str]]:
     """Score library search (and pool retrieval, if given) fold by fold, each fold with its own mask.
 
@@ -250,6 +287,7 @@ def library_evaluation(
         The evaluation over all molecules and the molecules whose structure keeps library spectra.
     """
     predictions: dict[str, list[str]] = {}
+    lists: dict[str, list] = {}
     with_spectra: set[str] = set()
     for fold in sorted(set(holdout.folds.values())):
         if protocol == "class1":
@@ -259,6 +297,9 @@ def library_evaluation(
         in_library = index.structures_with_spectra(allowed)
         queries = [q for q in holdout.queries if holdout.folds[q.molecule_id] == fold]
         generators: list = [LibrarySearchGenerator(index, config, allowed)]
+        if external is not None:
+            ext_allowed = None if protocol == "class1" else external.mask_excluding_structures([fold])
+            generators.append(LibrarySearchGenerator(external, config, ext_allowed))
         ranker = None
         if pool is not None:
             hidden = set(index.keys) - in_library
@@ -274,7 +315,10 @@ def library_evaluation(
                 )
             )
             ranker = pool_ranker(frag_weight, analog_weight, index, allowed, config.mass_offset_ppm)
-        if dump is None:
+        if network_lam > 0:
+            pipeline = IdentifyMolecules(generators, ranker)
+            lists |= {q.molecule_id: pipeline.candidates_for(q) for q in queries}
+        elif dump is None:
             predictions |= IdentifyMolecules(generators, ranker)(queries)
         else:
             wide = IdentifyMolecules(generators, ranker, max_rank=DUMP_RANK)
@@ -286,6 +330,9 @@ def library_evaluation(
                     row |= {"rank": rank, "score": c.score, "label": c.key == q.molecule_id, **c.features}
                     dump.append(row)
         with_spectra |= {q.molecule_id for q in queries if q.molecule_id in in_library}
+    if network_lam > 0:  # the whole held-out set is the batch, as the whole test file is at prediction
+        lists = network.rerank(lists, network.links(holdout.queries), lam=network_lam)
+        predictions = {m: [c.smiles for c in cands] or ["C"] for m, cands in lists.items()}
     return evaluate(holdout.answers, predictions, RdkitKeyer()), with_spectra
 
 
@@ -328,6 +375,8 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
                 args.analog_weight,
                 dump,
                 args.popularity_weight,
+                load_external() if args.external else None,
+                args.network_lam,
             )
             elapsed = time.time() - began
             if dump is not None:
@@ -363,6 +412,8 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
                     "analog_weight": args.analog_weight,
                     "pubchemlite": args.pubchemlite,
                     "popularity_weight": args.popularity_weight,
+                    "external": args.external,
+                    "network_lam": args.network_lam,
                     "max_queries": args.max_queries,
                     "mrr": result.mrr,
                     "recall": result.recall,
@@ -449,6 +500,8 @@ def add_search_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument("--analog-weight", type=float, default=0.0, help="analogue propagation weight (pool; 0 = off)")
     p.add_argument("--pubchemlite", action="store_true", help="add PubChemLite candidates and popularity (pool)")
     p.add_argument("--popularity-weight", type=float, default=0.0, help="PubChemLite popularity prior weight (A8)")
+    p.add_argument("--external", action="store_true", help="also search the external library index (A9)")
+    p.add_argument("--network-lam", type=float, default=0.0, help="in-batch molecular network weight (A10; 0 = off)")
     p.add_argument("--pool", action="store_true", help="add COCONUT + training pool retrieval (tiered merge)")
     p.add_argument("--ranker", type=Path, help="LightGBM models from train-ranker --save (with --pool)")
     p.add_argument("--leader-tau", type=float, help="pin a library match with cosine >= this at rank 1 (with --pool)")
@@ -477,6 +530,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--csv", type=Path, default=COCONUT_CSV)
     p.add_argument("--workers", type=int, default=6)
     p.set_defaults(func=cmd_build_coconut_cache)
+
+    p = sub.add_parser("build-external-index", help="index a MassBank release's permissive MS2 records (A9)")
+    p.add_argument("--msp", type=Path, default=MASSBANK_MSP)
+    p.add_argument("--json", type=Path, default=MASSBANK_JSON)
+    p.add_argument("--library", default="massbank-2026.11")
+    p.set_defaults(func=cmd_build_external_index)
 
     p = sub.add_parser("holdout-stats", help="size of a held-out fold")
     p.add_argument("--fold", type=int, default=0)
@@ -512,6 +571,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--analog-weight", type=float, default=0.0, help="analogue propagation weight (pool; 0 = off)")
     p.add_argument("--pubchemlite", action="store_true", help="add PubChemLite candidates and popularity (pool)")
     p.add_argument("--popularity-weight", type=float, default=0.0, help="PubChemLite popularity prior weight (A8)")
+    p.add_argument("--external", action="store_true", help="also search the external library index (A9)")
+    p.add_argument("--network-lam", type=float, default=0.0, help="in-batch molecular network weight (A10; 0 = off)")
     p.set_defaults(func=cmd_evaluate)
 
     p = sub.add_parser("train-ranker", help="leave-one-fold-out LightGBM ranker on a feature dump")
