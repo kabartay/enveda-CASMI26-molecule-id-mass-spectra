@@ -41,6 +41,7 @@ BASE_FEATURES = (
     "frag_explained",
     "analog_score",
     "analog_best_tanimoto",
+    "fp_ll",
 )
 """Candidate features the ranker reads; absent ones count as 0."""
 
@@ -52,6 +53,7 @@ RELATIVE = (
     "analog_best_tanimoto",
     "pool_np_likeness",
     "pool_popularity",
+    "fp_ll",
 )
 """Features also given as gap to the molecule's best and as rank within the molecule."""
 
