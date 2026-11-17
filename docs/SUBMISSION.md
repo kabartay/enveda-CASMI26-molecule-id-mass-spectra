@@ -36,6 +36,11 @@ and the library index inside the run.
 
 ## Budget
 
+Measured on Kaggle (2026-11-17, kernel version 3, adopted pipeline, 4 CPUs, Python 3.13, lightgbm 4.6.0, visible
+test of 400 molecules): `build-key-cache` 2,039 s, `build-library-index` 254 s, `predict` with pool, A2-A4, A8, A9 and
+the A6 ranker 3,343 s, `check-submission` 5 s; about 95 min of the 9 h limit. The output matched the local run
+(lightgbm 4.7.0) row for row.
+
 Measured on Kaggle (2026-11-16, kernel version 2, 4 CPUs, Python 3.13, visible test of 400 molecules):
 
 | Step | Wall time |

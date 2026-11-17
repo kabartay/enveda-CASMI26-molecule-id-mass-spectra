@@ -204,6 +204,9 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   above anything the public LB has shown (best public 0.46-0.49) and rests on np-examples being well-known,
   well-annotated COCONUT natural products (popularity, COCONUT entries, "not in train"); expect the LB to be much
   lower. The LB is the test of how much transfers.
+- 2026-11-17: the adopted pipeline ran end to end on the 400 test molecules: locally 2,303 s for `predict` (peak RSS
+  4.4 GB), on Kaggle (kernel version 3) 3,343 s for `predict` and about 95 min in all; the two submissions are
+  identical. Submitted 2026-11-17 with the owner's approval; public LB pending.
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 
