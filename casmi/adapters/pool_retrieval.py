@@ -37,17 +37,39 @@ class CandidatePool:
     n_entries: np.ndarray
     in_coconut: np.ndarray
     n_train_spectra: np.ndarray
+    popularity: np.ndarray | None = None
+    annotation_types: np.ndarray | None = None
+    in_pubchemlite: np.ndarray | None = None
 
     def __len__(self) -> int:
         return len(self.keys)
 
     @classmethod
-    def build(cls, coconut: pl.DataFrame | None, index: LibraryIndex | None) -> CandidatePool:
-        """Union of a COCONUT cache table and the structures of a library index, one row per key.
+    def build(
+        cls, coconut: pl.DataFrame | None, index: LibraryIndex | None, pubchemlite: pl.DataFrame | None = None
+    ) -> CandidatePool:
+        """Union of a COCONUT cache table, the structures of a library index and PubChemLite, one row per key.
 
-        A key in both keeps the training SMILES and mass and the COCONUT annotations.
+        A key in several keeps the training SMILES and mass, and every source's annotations. Popularity
+        is log(1 + PubMed count) + log(1 + patent count) from PubChemLite (0 elsewhere).
         """
         parts = []
+        if pubchemlite is not None:
+            parts.append(
+                pubchemlite.select(
+                    "key",
+                    "smiles",
+                    pl.col("monoisotopic_mass").alias("mass"),
+                    pl.lit(0.0).alias("np_likeness"),
+                    pl.lit(0.0).alias("annotation_level"),
+                    pl.lit(0.0).alias("n_entries"),
+                    pl.lit(False).alias("in_coconut"),
+                    pl.lit(0.0).alias("n_train_spectra"),
+                    (pl.col("pubmed_count").log1p() + pl.col("patent_count").log1p()).alias("popularity"),
+                    pl.col("annotation_types").cast(pl.Float64),
+                    pl.lit(True).alias("in_pubchemlite"),
+                )
+            )
         if coconut is not None:
             parts.append(
                 coconut.select(
@@ -78,15 +100,32 @@ class CandidatePool:
                 ).filter(pl.col("mass").is_finite())
             )
         table = (
-            pl.concat(parts, how="vertical_relaxed")
+            pl.concat(parts, how="diagonal_relaxed")
+            .with_columns(
+                *([pl.col("popularity", "annotation_types").fill_null(0.0)] if pubchemlite is not None else [])
+            )
             .group_by("key")
             .agg(
                 pl.col("smiles").sort_by("n_train_spectra", descending=True).first(),
                 pl.col("mass").sort_by("n_train_spectra", descending=True).first(),
                 pl.col("np_likeness", "annotation_level", "n_entries", "n_train_spectra").max(),
                 pl.col("in_coconut").any(),
+                *(
+                    [pl.col("popularity", "annotation_types").max(), pl.col("in_pubchemlite").fill_null(False).any()]
+                    if pubchemlite is not None
+                    else []
+                ),
             )
             .sort("mass", "key")
+        )
+        extra = (
+            {
+                "popularity": table["popularity"].to_numpy(),
+                "annotation_types": table["annotation_types"].to_numpy(),
+                "in_pubchemlite": table["in_pubchemlite"].to_numpy(),
+            }
+            if pubchemlite is not None
+            else {}
         )
         return cls(
             keys=table["key"].to_list(),
@@ -97,6 +136,7 @@ class CandidatePool:
             n_entries=table["n_entries"].to_numpy(),
             in_coconut=table["in_coconut"].to_numpy(),
             n_train_spectra=table["n_train_spectra"].to_numpy(),
+            **extra,
         )
 
     def window(self, mass: float, ppm: float) -> tuple[int, int]:
@@ -115,6 +155,7 @@ class PriorWeights:
         annotation: Per COCONUT curation level (0-5), divided by 5.
         entries: Per log(1 + number of COCONUT entries sharing the key).
         mass_error: Penalty per ppm of mass error.
+        popularity: Per unit of log(1 + PubMed) + log(1 + patents) (PubChemLite; A8).
     """
 
     measured: float = 1.0
@@ -122,6 +163,7 @@ class PriorWeights:
     annotation: float = 0.3
     entries: float = 0.2
     mass_error: float = 0.05
+    popularity: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,7 +202,8 @@ class PoolRetrievalGenerator:
         if hidden:
             mask = np.fromiter((k in hidden for k in pool.keys), bool, len(pool))
             self.n_train[mask] = 0.0
-        self.proposable = pool.in_coconut | (self.n_train > 0)
+        external = pool.in_coconut if pool.in_pubchemlite is None else pool.in_coconut | pool.in_pubchemlite
+        self.proposable = external | (self.n_train > 0)
 
     def prior(self, i: int, mass_error_ppm: float) -> float:
         """Spectrum-free score of pool entry ``i`` at the given mass error."""
@@ -171,6 +214,7 @@ class PoolRetrievalGenerator:
             + w.annotation * float(p.annotation_level[i]) / 5.0
             + w.entries * math.log1p(float(p.n_entries[i]))
             - w.mass_error * mass_error_ppm
+            + (w.popularity * float(p.popularity[i]) if p.popularity is not None else 0.0)
         )
 
     def generate(self, query: MoleculeQuery) -> list[Candidate]:
@@ -197,6 +241,10 @@ class PoolRetrievalGenerator:
                 "pool_in_coconut": float(p.in_coconut[i]),
                 "pool_n_train_spectra": float(self.n_train[i]),
             }
+            if p.popularity is not None:
+                features["pool_popularity"] = float(p.popularity[i])
+                features["pool_annotation_types"] = float(p.annotation_types[i])
+                features["pool_in_pubchemlite"] = float(p.in_pubchemlite[i])
             candidates.append(Candidate(p.smiles[i], p.keys[i], self.prior(i, err), self.source, features))
         candidates.sort(key=lambda c: -c.score)
         return candidates[: self.config.max_candidates]

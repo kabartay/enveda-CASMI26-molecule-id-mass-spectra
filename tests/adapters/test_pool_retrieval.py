@@ -98,3 +98,38 @@ def test_tiers_library_match_then_pool_then_fallback(index: LibraryIndex, pool: 
     assert ranked[0].key == "TRAIN" and ranked[0].source == "library"
     assert [c.key for c in ranked].count("BOTH") == 1  # one slot per key
     assert {c.source for c in ranked[1:]} == {"pool"}  # pool prior beats the library fallback of BOTH
+
+
+PUBCHEMLITE = pl.DataFrame(
+    {
+        "key": ["NPONLY", "PCLONLY"],
+        "smiles": ["pcl-NPONLY", "pcl-PCLONLY"],
+        "monoisotopic_mass": [MASS * (1 + 3e-6), MASS * (1 - 2e-6)],
+        "pubmed_count": [100, 0],
+        "patent_count": [0, 0],
+        "annotation_types": [3, 1],
+    }
+)
+
+
+def test_pubchemlite_adds_candidates_and_popularity(index: LibraryIndex) -> None:
+    from casmi.adapters.pool_retrieval import PriorWeights
+
+    pool = CandidatePool.build(COCONUT, index, PUBCHEMLITE)
+    assert sorted(pool.keys) == ["BOTH", "FAR", "NPONLY", "PCLONLY", "TRAIN"]
+    i = pool.keys.index("NPONLY")
+    assert pool.in_coconut[i] and pool.in_pubchemlite[i]
+    assert pool.popularity[i] == pytest.approx(np.log1p(100))
+    assert pool.smiles[i] == "coco-NPONLY" or pool.smiles[i] == "pcl-NPONLY"
+    plain = {c.key: c for c in PoolRetrievalGenerator(pool).generate(_query([100.0]))}
+    assert "PCLONLY" in plain and plain["NPONLY"].features["pool_popularity"] > 0
+    weighted = PoolRetrievalGenerator(pool, PoolRetrievalConfig(weights=PriorWeights(popularity=1.0)))
+    lifted = {c.key: c for c in weighted.generate(_query([100.0]))}
+    assert lifted["NPONLY"].score - plain["NPONLY"].score == pytest.approx(np.log1p(100))
+
+
+def test_hidden_structure_in_pubchemlite_only_stays(index: LibraryIndex) -> None:
+    extra = pl.DataFrame({**{k: PUBCHEMLITE[k].to_list()[:1] for k in PUBCHEMLITE.columns}, "key": ["TRAIN"]})
+    pool = CandidatePool.build(COCONUT, index, extra)
+    keys = {c.key for c in PoolRetrievalGenerator(pool, hidden_keys={"TRAIN"}).generate(_query([100.0]))}
+    assert "TRAIN" in keys

@@ -35,13 +35,24 @@ BASE_FEATURES = (
     "pool_n_entries",
     "pool_in_coconut",
     "pool_n_train_spectra",
+    "pool_popularity",
+    "pool_annotation_types",
+    "pool_in_pubchemlite",
     "frag_explained",
     "analog_score",
     "analog_best_tanimoto",
 )
 """Candidate features the ranker reads; absent ones count as 0."""
 
-RELATIVE = ("score", "library_cosine", "frag_explained", "analog_score", "analog_best_tanimoto", "pool_np_likeness")
+RELATIVE = (
+    "score",
+    "library_cosine",
+    "frag_explained",
+    "analog_score",
+    "analog_best_tanimoto",
+    "pool_np_likeness",
+    "pool_popularity",
+)
 """Features also given as gap to the molecule's best and as rank within the molecule."""
 
 PARAMS = {

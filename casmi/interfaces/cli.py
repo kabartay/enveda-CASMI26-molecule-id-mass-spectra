@@ -27,13 +27,19 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from casmi.adapters import coconut, learned_ranker, structure_cache
+from casmi.adapters import coconut, learned_ranker, pubchemlite, structure_cache
 from casmi.adapters.analogs import AnalogScorer, Representatives
 from casmi.adapters.fragments import FragmentScorer
 from casmi.adapters.library_index import LibraryIndex
 from casmi.adapters.library_search import AGGREGATIONS, SIMILARITIES, LibrarySearchConfig, LibrarySearchGenerator
 from casmi.adapters.parquet_spectra import ParquetQuerySource, ParquetReferenceSource
-from casmi.adapters.pool_retrieval import CandidatePool, PoolRetrievalConfig, PoolRetrievalGenerator, TieredRanker
+from casmi.adapters.pool_retrieval import (
+    CandidatePool,
+    PoolRetrievalConfig,
+    PoolRetrievalGenerator,
+    PriorWeights,
+    TieredRanker,
+)
 from casmi.adapters.rdkit_structures import RdkitKeyer
 from casmi.adapters.structure_cache import StructureCache
 from casmi.adapters.submission_csv import CsvSubmission, SubmissionError, read, validate
@@ -83,10 +89,17 @@ def cmd_predict(args: argparse.Namespace) -> int:
         generators.append(LibrarySearchGenerator(index, search_config(args)))
     else:
         print(f"warning: {index_path} missing; run `python -m casmi build-library-index`")
-    pool = load_pool(index) if args.pool else None
+    pool = load_pool(index, args.pubchemlite) if args.pool else None
     if pool is not None:
         generators.append(
-            PoolRetrievalGenerator(pool, PoolRetrievalConfig(ppm=args.ppm, mass_offset_ppm=args.mass_offset))
+            PoolRetrievalGenerator(
+                pool,
+                PoolRetrievalConfig(
+                    ppm=args.ppm,
+                    mass_offset_ppm=args.mass_offset,
+                    weights=PriorWeights(popularity=args.popularity_weight),
+                ),
+            )
         )
         ranker = pool_ranker(
             args.frag_weight, args.analog_weight, index, None, args.mass_offset, args.ranker, args.leader_tau
@@ -204,13 +217,14 @@ def pool_ranker(
     return RankerChain(rankers)
 
 
-def load_pool(index: LibraryIndex | None) -> CandidatePool | None:
-    """COCONUT cache plus the indexed training structures, or ``None`` (with a warning) without the cache."""
+def load_pool(index: LibraryIndex | None, with_pubchemlite: bool = False) -> CandidatePool | None:
+    """COCONUT cache, the indexed training structures and optionally PubChemLite; ``None`` without the cache."""
     path = cache_dir() / COCONUT_CACHE
     if not path.exists():
         print(f"warning: {path} missing; run `python -m casmi build-coconut-cache`")
         return None
-    return CandidatePool.build(pl.read_parquet(path), index)
+    extra = pubchemlite.load() if with_pubchemlite else None
+    return CandidatePool.build(pl.read_parquet(path), index, extra)
 
 
 def library_evaluation(
@@ -223,6 +237,7 @@ def library_evaluation(
     frag_weight: float = 0.0,
     analog_weight: float = 0.0,
     dump: list[dict] | None = None,
+    popularity_weight: float = 0.0,
 ) -> tuple[Evaluation, set[str]]:
     """Score library search (and pool retrieval, if given) fold by fold, each fold with its own mask.
 
@@ -249,7 +264,13 @@ def library_evaluation(
             hidden = set(index.keys) - in_library
             generators.append(
                 PoolRetrievalGenerator(
-                    pool, PoolRetrievalConfig(ppm=config.ppm, mass_offset_ppm=config.mass_offset_ppm), hidden
+                    pool,
+                    PoolRetrievalConfig(
+                        ppm=config.ppm,
+                        mass_offset_ppm=config.mass_offset_ppm,
+                        weights=PriorWeights(popularity=popularity_weight),
+                    ),
+                    hidden,
                 )
             )
             ranker = pool_ranker(frag_weight, analog_weight, index, allowed, config.mass_offset_ppm)
@@ -278,7 +299,7 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
         data_dir() / "train.parquet", max_abs_ppm=MAX_ABS_PPM, structures=load_structures()
     ).references(libraries=libs)
     holdout = build_holdout(refs, folds, set(TEST_ADDUCTS), MIN_BASE_PEAK, args.max_queries)
-    pool = load_pool(index) if args.pool else None
+    pool = load_pool(index, args.pubchemlite) if args.pool else None
     hidden_libs = libs + (args.hide_lib or [])
     print(
         f"folds {folds} {args.protocol}{' +pool' if pool else ''} queries {'+'.join(libs)} "
@@ -306,6 +327,7 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
                 args.frag_weight,
                 args.analog_weight,
                 dump,
+                args.popularity_weight,
             )
             elapsed = time.time() - began
             if dump is not None:
@@ -339,6 +361,8 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
                     "pool": pool is not None,
                     "frag_weight": args.frag_weight,
                     "analog_weight": args.analog_weight,
+                    "pubchemlite": args.pubchemlite,
+                    "popularity_weight": args.popularity_weight,
                     "max_queries": args.max_queries,
                     "mrr": result.mrr,
                     "recall": result.recall,
@@ -423,6 +447,8 @@ def add_search_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument("--frag-weight", type=float, default=0.0, help="fragment explanation weight (pool; 0 = off)")
     p.add_argument("--mass-offset", type=float, default=0.0, help="instrument precursor offset (ppm)")
     p.add_argument("--analog-weight", type=float, default=0.0, help="analogue propagation weight (pool; 0 = off)")
+    p.add_argument("--pubchemlite", action="store_true", help="add PubChemLite candidates and popularity (pool)")
+    p.add_argument("--popularity-weight", type=float, default=0.0, help="PubChemLite popularity prior weight (A8)")
     p.add_argument("--pool", action="store_true", help="add COCONUT + training pool retrieval (tiered merge)")
     p.add_argument("--ranker", type=Path, help="LightGBM models from train-ranker --save (with --pool)")
     p.add_argument("--leader-tau", type=float, help="pin a library match with cosine >= this at rank 1 (with --pool)")
@@ -484,6 +510,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--frag-weight", type=float, default=0.0, help="fragment explanation weight (pool; 0 = off)")
     p.add_argument("--mass-offset", type=float, default=0.0, help="instrument precursor offset (ppm)")
     p.add_argument("--analog-weight", type=float, default=0.0, help="analogue propagation weight (pool; 0 = off)")
+    p.add_argument("--pubchemlite", action="store_true", help="add PubChemLite candidates and popularity (pool)")
+    p.add_argument("--popularity-weight", type=float, default=0.0, help="PubChemLite popularity prior weight (A8)")
     p.set_defaults(func=cmd_evaluate)
 
     p = sub.add_parser("train-ranker", help="leave-one-fold-out LightGBM ranker on a feature dump")
