@@ -13,7 +13,7 @@
 
 ## 2. Checks (adoption rule, np-examples, 5 folds)
 
-- [ ] 2.1 A2, A3, A4, A3+A4, A6 on disjoint + pool (`scripts/experiments/pool_checks.sh`)
+- [x] 2.1 A2, A3, A4, A3+A4, A6 on disjoint + pool (`scripts/experiments/pool_checks.sh`): A2 +0.012, A3 +0.011, A4 +0.021, A3+A4 +0.032 all ADOPT; A6 on disjoint alone is a protocol artefact (DESIGN.md 2026-11-17), decided on the mixed set in 2.2
 - [ ] 2.2 A7 on the mixed class1 + disjoint set (`pool_checks_2.sh`)
 - [ ] 2.3 A8 candidates and popularity weights (`pool_checks_3.sh`)
 - [ ] 2.4 A9 class1 non-regression, A10 class1 and disjoint (`pool_checks_4.sh`)

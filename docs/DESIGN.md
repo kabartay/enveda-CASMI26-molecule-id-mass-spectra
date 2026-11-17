@@ -147,6 +147,22 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   machine's load (about 270), 738,793 rows, 6 workers, no progress output. MEASURED: 15,221 s (4.2 h),
   5 rows without a key, 473,151 distinct metric keys, peak RSS 0.9 GB, 17.6 MB parquet.
   A rebuild should log progress and could run on a Kaggle CPU kernel (COCONUT is external, not competition data).
+- 2026-11-17: pool checks batch 1 (`pool_checks.sh`, np-examples, 5 folds, MEASURED). Recall ceiling on metric
+  keys: np-examples 0.996 in COCONUT (0.944 on the InChIKey proxy), riken 0.793, mona 0.816, msdial 0.804,
+  gnps 0.370, enveda-180 0.000. Disjoint + pool baseline MRR 0.172 (recall@25 0.672, 0.84 s/molecule).
+  A2 (+1.5 ppm offset, 7 ppm) 0.183, +0.012 (CI +0.006 to +0.018), every fold gains: ADOPT for pool retrieval.
+  A3 (analogues) 0.182, +0.011 (CI +0.006 to +0.016): ADOPT, but 4.5 s/molecule. A4 (fragments) 0.193, +0.021
+  (CI +0.013 to +0.032): ADOPT. A3 + A4 0.203, +0.032 (CI +0.020 to +0.045), recall@25 0.752: ADOPT.
+  class1 with the pool 0.900 -> 0.903, no fold drops (task 3.3 met).
+- 2026-11-17: A6 trained on disjoint queries alone reached 0.806 (from 0.203); this is a protocol artefact, not a
+  result. Under disjoint the answer is never a training structure by construction, so "no training spectra"
+  separates it: ranking only the pool candidates without training spectra by the pool score gives 0.775 with no
+  learning, and simply dropping library rows gives 0.556. In the real test, class-1 answers are training
+  structures, so a ranker that learns this would bury them. A6 is decided only on the mixed class1 + disjoint
+  set (pool checks 2). Real signals seen inside the zero-spectra candidates (answer vs others, means): COCONUT
+  entries 8.8 vs 1.8, annotation level 4.4 vs 2.9, analogue Tanimoto 0.56 vs 0.31, fragments explained 0.64 vs
+  0.46. The first two partly reflect that np-examples are well-known curated natural products; whether the
+  test set shares that bias is unknown until the LB says so.
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 
