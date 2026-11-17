@@ -17,7 +17,7 @@
 - [x] 2.2 A7 on the mixed class1 + disjoint set (`pool_checks_2.sh`): A6 0.554 -> 0.825 ADOPT (class1 0.906 -> 0.893); A7 tau 0.8 -0.036, tau 0.9 -0.019: not adopted
 - [x] 2.3 A8 candidates and popularity weights (`pool_checks_3.sh`): candidates alone -0.0002; popularity 0.1 +0.059, 0.3 +0.062: ADOPT 0.1
 - [x] 2.4 A9 class1 non-regression, A10 class1 and disjoint (`pool_checks_4.sh`): A9 class1 unchanged (kept, LB decides); A10 class1 +0.001 (no harm), disjoint +0.016 ADOPT
-- [ ] 2.5 A5 Kaggle CPU training run (record time); A5 alone and with A3+A4 (`pool_checks_5.sh`)
+- [x] 2.5 A5 Kaggle CPU training run (record time); A5 alone and with A3+A4 (`pool_checks_5.sh`): 7,255 s on Kaggle CPU; alone -0.002, with A3+A4 -0.024, as A6 feature +0.004 (folds lose): not adopted
 
 ## 3. Adopt and submit
 

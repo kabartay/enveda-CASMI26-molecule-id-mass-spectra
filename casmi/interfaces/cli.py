@@ -98,19 +98,19 @@ def cmd_predict(args: argparse.Namespace) -> int:
     if index_path.exists():
         index = LibraryIndex.load(index_path)
         generators.append(LibrarySearchGenerator(index, search_config(args)))
+    else:
+        print(f"warning: {index_path} missing; run `python -m casmi build-library-index`")
     external = load_external() if args.external else None
     if external is not None:
         generators.append(LibrarySearchGenerator(external, search_config(args)))
-    else:
-        print(f"warning: {index_path} missing; run `python -m casmi build-library-index`")
     pool = load_pool(index, args.pubchemlite) if args.pool else None
     if pool is not None:
         generators.append(
             PoolRetrievalGenerator(
                 pool,
                 PoolRetrievalConfig(
-                    ppm=args.ppm,
-                    mass_offset_ppm=args.mass_offset,
+                    ppm=pool_ppm(args),
+                    mass_offset_ppm=pool_offset(args),
                     weights=PriorWeights(popularity=args.popularity_weight),
                 ),
             )
@@ -120,7 +120,7 @@ def cmd_predict(args: argparse.Namespace) -> int:
             args.analog_weight,
             index,
             None,
-            args.mass_offset,
+            pool_offset(args),
             args.ranker,
             args.leader_tau,
             fp_model=fingerprint_model.FingerprintMLP.load(args.fp_model) if args.fp_model else None,
@@ -192,6 +192,16 @@ def peak_rss_gb() -> float:
     """Peak resident memory of this process so far (macOS reports bytes, Linux kilobytes)."""
     peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     return peak / 1e9 if sys.platform == "darwin" else peak / 1e6
+
+
+def pool_ppm(args: argparse.Namespace) -> float:
+    """Pool window (ppm): ``--pool-ppm``, else the library-search ``--ppm``."""
+    return args.ppm if args.pool_ppm is None else args.pool_ppm
+
+
+def pool_offset(args: argparse.Namespace) -> float:
+    """Pool precursor offset (ppm): ``--pool-offset``, else ``--mass-offset``."""
+    return args.mass_offset if args.pool_offset is None else args.pool_offset
 
 
 def search_config(args: argparse.Namespace) -> LibrarySearchConfig:
@@ -297,6 +307,8 @@ def library_evaluation(
     network_lam: float = 0.0,
     fp_models: Path | None = None,
     fp_weight: float = 0.0,
+    pool_ppm: float | None = None,
+    pool_offset: float | None = None,
 ) -> tuple[Evaluation, set[str]]:
     """Score library search (and pool retrieval, if given) fold by fold, each fold with its own mask.
 
@@ -304,6 +316,7 @@ def library_evaluation(
     part too: it loses the ``measured`` prior and stays proposable only if COCONUT holds it.
     With ``dump``, every merged candidate (up to ``DUMP_RANK`` per molecule) is appended to it as a row
     of features, fold, rank and label (key equals the answer), for training a ranker.
+    ``pool_ppm`` and ``pool_offset`` set the pool window apart from library search (default: the same).
 
     Returns:
         The evaluation over all molecules and the molecules whose structure keeps library spectra.
@@ -311,6 +324,8 @@ def library_evaluation(
     predictions: dict[str, list[str]] = {}
     lists: dict[str, list] = {}
     with_spectra: set[str] = set()
+    pool_ppm = config.ppm if pool_ppm is None else pool_ppm
+    pool_offset = config.mass_offset_ppm if pool_offset is None else pool_offset
     for fold in sorted(set(holdout.folds.values())):
         if protocol == "class1":
             allowed = index.mask_excluding(hidden_libs, [fold])
@@ -329,8 +344,8 @@ def library_evaluation(
                 PoolRetrievalGenerator(
                     pool,
                     PoolRetrievalConfig(
-                        ppm=config.ppm,
-                        mass_offset_ppm=config.mass_offset_ppm,
+                        ppm=pool_ppm,
+                        mass_offset_ppm=pool_offset,
                         weights=PriorWeights(popularity=popularity_weight),
                     ),
                     hidden,
@@ -346,7 +361,7 @@ def library_evaluation(
                 analog_weight,
                 index,
                 allowed,
-                config.mass_offset_ppm,
+                pool_offset,
                 fp_model=fp_model,
                 fp_weight=fp_weight,
             )
@@ -361,7 +376,8 @@ def library_evaluation(
                 ranked = wide.candidates_for(q)
                 predictions[q.molecule_id] = [c.smiles for c in ranked[:MAX_RANK]] or [wide.fallback_smiles]
                 for rank, c in enumerate(ranked):
-                    row = {"molecule": q.molecule_id, "fold": fold, "key": c.key, "source": c.source}
+                    row = {"molecule": q.molecule_id, "fold": fold, "key": c.key, "smiles": c.smiles}
+                    row["source"] = c.source
                     row |= {"rank": rank, "score": c.score, "label": c.key == q.molecule_id, **c.features}
                     dump.append(row)
         with_spectra |= {q.molecule_id for q in queries if q.molecule_id in in_library}
@@ -414,6 +430,8 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
                 args.network_lam,
                 args.fp_models,
                 args.fp_weight,
+                args.pool_ppm,
+                args.pool_offset,
             )
             elapsed = time.time() - began
             if dump is not None:
@@ -453,6 +471,8 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
                     "network_lam": args.network_lam,
                     "fp_models": str(args.fp_models) if args.fp_models else None,
                     "fp_weight": args.fp_weight,
+                    "pool_ppm": args.pool_ppm,
+                    "pool_offset": args.pool_offset,
                     "max_queries": args.max_queries,
                     "mrr": result.mrr,
                     "recall": result.recall,
@@ -567,6 +587,8 @@ def add_search_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument("--fp-model", type=Path, help="fingerprint model .npz (A5)")
     p.add_argument("--fp-weight", type=float, default=0.0, help="fingerprint model weight (A5; 0 = off)")
     p.add_argument("--pool", action="store_true", help="add COCONUT + training pool retrieval (tiered merge)")
+    p.add_argument("--pool-ppm", type=float, help="pool window (ppm; default: --ppm)")
+    p.add_argument("--pool-offset", type=float, help="pool precursor offset (ppm; default: --mass-offset)")
     p.add_argument("--ranker", type=Path, help="LightGBM models from train-ranker --save (with --pool)")
     p.add_argument("--leader-tau", type=float, help="pin a library match with cosine >= this at rank 1 (with --pool)")
 
@@ -628,6 +650,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--aggregation", choices=AGGREGATIONS, action="append", help="repeatable; default max")
     p.add_argument("--floor", type=float, default=LibrarySearchConfig().cosine_floor, help="cosine floor")
     p.add_argument("--pool", action="store_true", help="add COCONUT + training pool retrieval (tiered merge)")
+    p.add_argument("--pool-ppm", type=float, help="pool window (ppm; default: --ppm)")
+    p.add_argument("--pool-offset", type=float, help="pool precursor offset (ppm; default: --mass-offset)")
     p.add_argument("--similarity", choices=SIMILARITIES, default="cosine")
     p.add_argument("--dump-features", help="write every merged candidate's features and label to this parquet")
     p.add_argument("--frag-weight", type=float, default=0.0, help="fragment explanation weight (pool; 0 = off)")

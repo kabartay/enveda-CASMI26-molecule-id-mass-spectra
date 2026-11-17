@@ -184,6 +184,16 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   0.2033 -> 0.2195 (+0.016, CI +0.006 to +0.027), every fold gains: ADOPT. The validation batch is 250 molecules;
   the test batch is about 400 from the same kind of panel, so links should be at least as common. A10 reorders the
   final list, so in the combined pipeline it runs after A6.
+- 2026-11-17: pool checks batch 5 (`pool_checks_5.sh`, disjoint, MEASURED): A5 CPU fingerprint model (fold-specific,
+  weight 1) alone 0.1717 -> 0.1702 (-0.002, CI -0.023 to +0.020): do not adopt. With A3 + A4 0.2033 -> 0.1795 (-0.024,
+  CI -0.044 to -0.005): it hurts. As an A6 feature: 0.8064 -> 0.8106 (+0.004, CI -0.012 to +0.021), folds 0, 2, 3
+  lose: do not adopt. fp_ll does carry signal (answer mean -64.8 vs others -97.5; alone it ranks the zero-spectra
+  candidates at MRR 0.431), but analogues (0.548) and fragments (0.469) already carry more of it. A5 is shelved;
+  a stronger model (transformer, GPU, more epochs) would be its own change.
+- 2026-11-17: `evaluate` and `predict` take `--pool-ppm` and `--pool-offset`, so A2 applies to the pool only
+  (A2 on library search was -0.002 on class1). Evaluation dumps now carry each candidate's SMILES, so
+  `scripts/experiments/ranker_then_network.py` can run A10 after A6 offline. `predict` warned "library index
+  missing" whenever `--external` was off; fixed.
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 
