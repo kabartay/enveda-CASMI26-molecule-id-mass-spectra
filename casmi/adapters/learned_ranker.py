@@ -119,6 +119,22 @@ def reciprocal_ranks(rows: pl.DataFrame, score: str) -> dict[str, float]:
     return out
 
 
+def leader_safe(rows: pl.DataFrame, score: str, tau: float) -> pl.DataFrame:
+    """Offline ``LeaderSafeRanker`` on a dump, in column ``leader_safe``.
+
+    Each molecule's row with the highest ``library_cosine`` is lifted above the molecule's other rows
+    when that cosine reaches ``tau``; every other row keeps ``score``.
+    """
+    cos = pl.col("library_cosine").cast(pl.Float64).fill_null(0.0) if "library_cosine" in rows.columns else pl.lit(0.0)
+    rows = rows.with_row_index("_i").with_columns(cos.alias("_cos"))
+    leader = pl.col("_i").sort_by("_cos", descending=True).first().over("molecule")
+    pinned = (pl.col("_i") == leader) & (pl.col("_cos").max().over("molecule") >= tau)
+    lifted = pl.col(score).max().over("molecule") + 1.0
+    return rows.with_columns(pl.when(pinned).then(lifted).otherwise(pl.col(score)).alias("leader_safe")).drop(
+        "_i", "_cos"
+    )
+
+
 def cross_fold(rows: pl.DataFrame, seeds: Sequence[int] = (0, 1, 2, 3)) -> pl.DataFrame:
     """Leave-one-fold-out predictions in column ``learned``."""
     rows = with_relative_features(rows)

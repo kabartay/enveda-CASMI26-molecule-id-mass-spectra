@@ -39,6 +39,7 @@ from casmi.adapters.structure_cache import StructureCache
 from casmi.adapters.submission_csv import CsvSubmission, SubmissionError, read, validate
 from casmi.application.evaluate import Evaluation, HoldoutSet, adoption_rule, build_holdout, evaluate
 from casmi.application.identify import IdentifyMolecules, RankerChain
+from casmi.application.leader import LeaderSafeRanker
 from casmi.domain.adducts import TEST_ADDUCTS
 from casmi.domain.candidates import MAX_RANK
 
@@ -87,7 +88,9 @@ def cmd_predict(args: argparse.Namespace) -> int:
         generators.append(
             PoolRetrievalGenerator(pool, PoolRetrievalConfig(ppm=args.ppm, mass_offset_ppm=args.mass_offset))
         )
-        ranker = pool_ranker(args.frag_weight, args.analog_weight, index, None, args.mass_offset, args.ranker)
+        ranker = pool_ranker(
+            args.frag_weight, args.analog_weight, index, None, args.mass_offset, args.ranker, args.leader_tau
+        )
     pipeline = IdentifyMolecules(generators=generators, ranker=ranker)
     predictions = pipeline(queries)
     CsvSubmission(args.out, [q.molecule_id for q in queries]).write(predictions)
@@ -184,6 +187,7 @@ def pool_ranker(
     allowed: np.ndarray | None = None,
     mass_offset_ppm: float = 0.0,
     learned: Path | None = None,
+    leader_tau: float | None = None,
 ) -> RankerChain:
     """Rescoring of pool candidates (analogues, then fragments, when their weight > 0), then the tiered merge."""
     rankers: list = []
@@ -195,6 +199,8 @@ def pool_ranker(
     rankers.append(TieredRanker())
     if learned is not None:
         rankers.append(learned_ranker.LearnedRanker(learned_ranker.load(learned), max_candidates=DUMP_RANK))
+    if leader_tau is not None:
+        rankers.append(LeaderSafeRanker(leader_tau))
     return RankerChain(rankers)
 
 
@@ -389,6 +395,16 @@ def cmd_train_ranker(args: argparse.Namespace) -> int:
             json.dumps({**run, "ranker": "lightgbm", "dump": str(args.dump), "mrr": mrr, "rr": rr}, indent=1)
         )
         print(f"wrote {out}")
+    if args.leader_tau is not None:
+        pinned = learned_ranker.leader_safe(scored, "learned", args.leader_tau)
+        rr_pin = {m: 0.0 for m in run["rr"]} | learned_ranker.reciprocal_ranks(pinned, "leader_safe")
+        mrr_pin = float(np.mean(list(rr_pin.values())))
+        print(f"  leader-safe tau {args.leader_tau}: MRR {mrr_pin:.4f}")
+        if args.name:
+            out = Path("runs") / f"{args.name}-leader.json"
+            record = {**run, "ranker": "lightgbm+leader", "leader_tau": args.leader_tau, "mrr": mrr_pin, "rr": rr_pin}
+            out.write_text(json.dumps(record, indent=1))
+            print(f"wrote {out}")
     if args.save:
         learned_ranker.save(
             learned_ranker.train(learned_ranker.with_relative_features(rows), range(args.seeds)), args.save
@@ -409,6 +425,7 @@ def add_search_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument("--analog-weight", type=float, default=0.0, help="analogue propagation weight (pool; 0 = off)")
     p.add_argument("--pool", action="store_true", help="add COCONUT + training pool retrieval (tiered merge)")
     p.add_argument("--ranker", type=Path, help="LightGBM models from train-ranker --save (with --pool)")
+    p.add_argument("--leader-tau", type=float, help="pin a library match with cosine >= this at rank 1 (with --pool)")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -475,6 +492,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--name", help="save per-molecule scores to runs/NAME.json")
     p.add_argument("--save", help="train on every fold and write the models to this directory")
     p.add_argument("--seeds", type=int, default=4)
+    p.add_argument("--leader-tau", type=float, help="also score the leader-safe rule (A7) at this cosine")
     p.set_defaults(func=cmd_train_ranker)
 
     p = sub.add_parser("compare", help="adoption rule on two saved runs")

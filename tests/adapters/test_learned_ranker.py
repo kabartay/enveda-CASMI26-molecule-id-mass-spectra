@@ -71,3 +71,16 @@ def test_load_refuses_other_features(tmp_path) -> None:
     (tmp_path / "features.json").write_text('["other"]')
     with pytest.raises(ValueError):
         lr.load(tmp_path)
+
+
+def test_offline_leader_safe_pins_confident_match() -> None:
+    rows = pl.DataFrame(
+        {
+            "molecule": ["a", "a", "a", "b", "b"],
+            "library_cosine": [0.9, 0.0, 0.3, 0.5, 0.0],
+            "learned": [0.1, 0.8, 0.5, 0.1, 0.8],
+        }
+    )
+    out = lr.leader_safe(rows, "learned", tau=0.8)["leader_safe"].to_list()
+    assert out[0] > out[1] > out[2]  # molecule a: the 0.9 match pinned
+    assert out[3:] == [0.1, 0.8]  # molecule b: 0.5 below tau, unchanged
