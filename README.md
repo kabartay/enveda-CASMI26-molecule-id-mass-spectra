@@ -166,6 +166,7 @@ code.
 |---|---|
 | RDKit | BSD-3-Clause |
 | numpy | BSD-3-Clause |
+| scipy | BSD-3-Clause |
 | pyarrow | Apache-2.0 |
 | polars | MIT |
 | scikit-learn | BSD-3-Clause |

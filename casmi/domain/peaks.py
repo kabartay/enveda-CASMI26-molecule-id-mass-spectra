@@ -143,3 +143,88 @@ def cosine_many(
     scores = np.minimum(np.bincount(ref, weights=product[first], minlength=n_refs), 1.0)
     counts = np.bincount(ref, minlength=n_refs)
     return scores, counts
+
+
+def _xlogx(x: np.ndarray) -> np.ndarray:
+    """x * ln(x), with 0 for x <= 0."""
+    out = np.zeros_like(x, dtype=np.float64)
+    pos = x > 0
+    out[pos] = x[pos] * np.log(x[pos])
+    return out
+
+
+def entropy_probabilities(
+    sqrt_l2: np.ndarray, owner: np.ndarray | None = None, n: int = 1, weighting: bool = True
+) -> np.ndarray:
+    """Peak probabilities for entropy similarity from ``clean_peaks`` output (sqrt intensities, L2 = 1).
+
+    Linear intensities are the squares; each spectrum is normalised to sum 1. With ``weighting``,
+    spectra of spectral entropy S < 3 get intensities raised to 0.25 + 0.25 S and renormalised
+    (Li et al., Nat. Methods 18, 1524 (2021)), which flattens spectra dominated by a few peaks.
+
+    Args:
+        sqrt_l2: Concatenated intensities of ``n`` spectra.
+        owner: Spectrum index (0..n-1) of each peak; ``None`` for a single spectrum.
+        n: Number of spectra.
+    """
+    owner = np.zeros(sqrt_l2.size, dtype=np.int64) if owner is None else owner.astype(np.int64)
+    linear = np.asarray(sqrt_l2, dtype=np.float64) ** 2
+    total = np.bincount(owner, weights=linear, minlength=n)
+    p = linear / np.where(total > 0, total, 1.0)[owner]
+    if not weighting or p.size == 0:
+        return p
+    entropy = -np.bincount(owner, weights=_xlogx(p), minlength=n)
+    exponent = np.where(entropy < 3.0, 0.25 + 0.25 * entropy, 1.0)
+    p = p ** exponent[owner]
+    total = np.bincount(owner, weights=p, minlength=n)
+    return p / np.where(total > 0, total, 1.0)[owner]
+
+
+def entropy_many(
+    mz_q: np.ndarray,
+    p_q: np.ndarray,
+    mz_refs: np.ndarray,
+    p_refs: np.ndarray,
+    owner: np.ndarray,
+    n_refs: int,
+    tolerance_da: float = 0.01,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Spectral entropy similarity of one query against many references (Li et al. 2021).
+
+    With both spectra normalised to sum 1, 1 - (2 S(AB) - S(A) - S(B)) / ln 4 reduces to a sum over
+    matched peak pairs of ((p + r) ln(p + r) - p ln p - r ln r) / ln 4, so unmatched peaks need no
+    work. Matching is the one-to-one nearest-peak matching of ``cosine_many`` (best pair per query
+    peak and reference).
+
+    Returns:
+        Similarities in [0, 1] and matched-peak counts, both of length ``n_refs``.
+    """
+    scores = np.zeros(n_refs)
+    counts = np.zeros(n_refs, dtype=np.int64)
+    n_q = mz_q.size
+    if n_q == 0 or mz_refs.size == 0:
+        return scores, counts
+    mz_refs = np.asarray(mz_refs, dtype=np.float64)
+    idx = np.searchsorted(mz_q, mz_refs)
+    left = np.clip(idx - 1, 0, n_q - 1)
+    right = np.clip(idx, 0, n_q - 1)
+    d_left = np.abs(mz_refs - mz_q[left])
+    d_right = np.abs(mz_q[right] - mz_refs)
+    nearest = np.where(d_right < d_left, right, left)
+    hit = np.minimum(d_left, d_right) <= tolerance_da
+    if not hit.any():
+        return scores, counts
+    nearest = nearest[hit]
+    cell = owner[hit].astype(np.int64) * n_q + nearest
+    r = np.asarray(p_refs, dtype=np.float64)[hit]
+    p = np.asarray(p_q, dtype=np.float64)[nearest]
+    order = np.lexsort((-(p * r), cell))
+    cell, p, r = cell[order], p[order], r[order]
+    first = np.ones(cell.size, dtype=bool)
+    first[1:] = cell[1:] != cell[:-1]
+    cell, p, r = cell[first], p[first], r[first]
+    gain = (_xlogx(p + r) - _xlogx(p) - _xlogx(r)) / np.log(4.0)
+    ref = cell // n_q
+    scores = np.clip(np.bincount(ref, weights=gain, minlength=n_refs), 0.0, 1.0)
+    counts = np.bincount(ref, minlength=n_refs)
+    return scores, counts

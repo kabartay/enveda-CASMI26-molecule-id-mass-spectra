@@ -14,6 +14,19 @@ FALLBACK_SMILES = "C"
 
 
 @dataclass
+class RankerChain:
+    """``CandidateRanker`` that applies several rankers in order."""
+
+    rankers: Sequence[CandidateRanker]
+
+    def rank(self, query: MoleculeQuery, candidates: list[Candidate]) -> list[Candidate]:
+        """Candidates after every ranker in turn."""
+        for ranker in self.rankers:
+            candidates = ranker.rank(query, candidates)
+        return candidates
+
+
+@dataclass
 class IdentifyMolecules:
     """Generate candidates from every generator, optionally re-rank, then keep the best 25 distinct keys.
 

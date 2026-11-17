@@ -17,10 +17,11 @@ import numpy as np
 from casmi.adapters.library_index import LibraryIndex
 from casmi.domain.adducts import TEST_ADDUCTS
 from casmi.domain.candidates import Candidate
-from casmi.domain.peaks import clean_peaks, cosine_many
+from casmi.domain.peaks import clean_peaks, cosine_many, entropy_many, entropy_probabilities
 from casmi.domain.spectrum import MoleculeQuery
 
 AGGREGATIONS = ("max", "top3", "spectrum_mean")
+SIMILARITIES = ("cosine", "entropy")
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,6 +35,10 @@ class LibrarySearchConfig:
         aggregation: ``max`` (best pair), ``top3`` (sum of the three best pairs) or ``spectrum_mean``
             (mean over the query's spectra of each spectrum's best reference; absent counts as 0).
         max_candidates: Candidates returned per query.
+        mass_offset_ppm: Systematic precursor error of the instrument (measured minus true); the implied
+            neutral mass is divided by 1 + offset before the window (timsTOF: about +1.5 ppm).
+        similarity: ``cosine`` (sqrt intensities) or ``entropy`` (spectral entropy similarity with
+            entropy weighting, Li et al. 2021).
     """
 
     ppm: float = 10.0
@@ -41,8 +46,12 @@ class LibrarySearchConfig:
     cosine_floor: float = 0.1
     aggregation: str = "max"
     max_candidates: int = 100
+    similarity: str = "cosine"
+    mass_offset_ppm: float = 0.0
 
     def __post_init__(self) -> None:
+        if self.similarity not in SIMILARITIES:
+            raise ValueError(f"similarity must be one of {SIMILARITIES}, got {self.similarity!r}")
         if self.aggregation not in AGGREGATIONS:
             raise ValueError(f"aggregation must be one of {AGGREGATIONS}, got {self.aggregation!r}")
 
@@ -88,7 +97,7 @@ class LibrarySearchGenerator:
             adduct = TEST_ADDUCTS.get(spectrum.adduct)
             if adduct is None:
                 continue
-            mass = adduct.neutral_mass(spectrum.precursor_mz)
+            mass = adduct.neutral_mass(spectrum.precursor_mz) / (1.0 + cfg.mass_offset_ppm * 1e-6)
             ids = self._window(spectrum.ionization_mode, mass)
             if ids.size == 0:
                 continue
@@ -100,7 +109,12 @@ class LibrarySearchGenerator:
                 mass_error[int(sid)] = min(mass_error.get(int(sid), np.inf), err)
             q_mz, q_int = clean_peaks(spectrum.mz, spectrum.intensity, spectrum.precursor_mz, self.index.cleaning)
             ref_mz, ref_int, owner = self.index.peaks_of(ids)
-            scores, matched = cosine_many(q_mz, q_int, ref_mz, ref_int, owner, ids.size, cfg.tolerance_da)
+            if cfg.similarity == "entropy":
+                q_p = entropy_probabilities(q_int)
+                ref_p = entropy_probabilities(ref_int, owner, ids.size)
+                scores, matched = entropy_many(q_mz, q_p, ref_mz, ref_p, owner, ids.size, cfg.tolerance_da)
+            else:
+                scores, matched = cosine_many(q_mz, q_int, ref_mz, ref_int, owner, ids.size, cfg.tolerance_da)
             spectrum_best: dict[int, float] = {}
             for pos in np.nonzero(scores >= cfg.cosine_floor)[0]:
                 sid, score = int(structures[pos]), float(scores[pos])

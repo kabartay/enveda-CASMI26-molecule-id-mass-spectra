@@ -4,5 +4,6 @@ rdkit==2026.3.3
 numpy
 pyarrow
 polars
+scipy
 scikit-learn
 lightgbm

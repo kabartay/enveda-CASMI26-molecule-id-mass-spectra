@@ -69,3 +69,60 @@ def test_cosine_many_identical_and_empty() -> None:
     assert scores[1] == 0 and counts[1] == 0
     empty, _ = cosine_many(np.empty(0), np.empty(0), mz, inten, np.zeros(3, dtype=int), 1)
     assert empty[0] == 0
+
+
+def _entropy_reference(mz_a, p_a, mz_b, p_b, tol=0.01):
+    """Direct definition: 1 - (2 S(AB) - S(A) - S(B)) / ln 4 on a merged spectrum (no shortcut)."""
+
+    def ent(x):
+        x = np.asarray(x, float)
+        x = x[x > 0]
+        return float(-(x * np.log(x)).sum())
+
+    merged, used = [], set()
+    for m, p in zip(mz_a, p_a, strict=True):
+        j = next((j for j, mb in enumerate(mz_b) if j not in used and abs(mb - m) <= tol), None)
+        if j is None:
+            merged.append(p)
+        else:
+            used.add(j)
+            merged.append(p + p_b[j])
+    merged += [p_b[j] for j in range(len(mz_b)) if j not in used]
+    mix = np.array(merged) / 2.0
+    return 1.0 - (2 * ent(mix) - ent(p_a) - ent(p_b)) / np.log(4.0)
+
+
+def test_entropy_many_matches_definition() -> None:
+    from casmi.domain.peaks import entropy_many
+
+    mz_q, p_q = np.array([100.0, 150.0, 200.0]), np.array([0.5, 0.3, 0.2])
+    refs = [(np.array([100.0, 150.005, 300.0]), np.array([0.6, 0.3, 0.1])), (np.array([400.0]), np.array([1.0]))]
+    mz = np.concatenate([r[0] for r in refs])
+    p = np.concatenate([r[1] for r in refs])
+    owner = np.repeat(np.arange(2), [r[0].size for r in refs])
+    scores, counts = entropy_many(mz_q, p_q, mz, p, owner, 2)
+    assert scores[0] == pytest.approx(_entropy_reference(mz_q, p_q, *refs[0]), abs=1e-9)
+    assert scores[1] == 0.0
+    assert list(counts) == [2, 0]
+
+
+def test_entropy_of_identical_spectra_is_one() -> None:
+    from casmi.domain.peaks import entropy_many
+
+    mz, p = np.array([100.0, 150.0]), np.array([0.7, 0.3])
+    scores, _ = entropy_many(mz, p, mz, p, np.zeros(2, dtype=np.int64), 1)
+    assert scores[0] == pytest.approx(1.0)
+
+
+def test_entropy_probabilities_weighting() -> None:
+    from casmi.domain.peaks import entropy_probabilities
+
+    v = np.sqrt(np.array([0.98, 0.01, 0.01]))
+    v = v / np.linalg.norm(v)
+    plain = entropy_probabilities(v, weighting=False)
+    weighted = entropy_probabilities(v)
+    assert plain.sum() == pytest.approx(1.0) and weighted.sum() == pytest.approx(1.0)
+    assert plain[0] == pytest.approx(0.98)
+    assert weighted[0] < plain[0]  # low-entropy spectrum flattened
+    two = entropy_probabilities(np.concatenate([v, v]), np.array([0, 0, 0, 1, 1, 1]), 2)
+    np.testing.assert_allclose(two[:3], weighted)

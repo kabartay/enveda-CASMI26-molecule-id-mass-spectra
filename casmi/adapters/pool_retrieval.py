@@ -126,9 +126,10 @@ class PriorWeights:
 
 @dataclass(frozen=True, slots=True)
 class PoolRetrievalConfig:
-    """Pool retrieval settings: window half-width (ppm), prior weights and list length."""
+    """Pool retrieval settings: window half-width and instrument offset (ppm), prior weights, list length."""
 
     ppm: float = 10.0
+    mass_offset_ppm: float = 0.0
     weights: PriorWeights = PriorWeights()
     max_candidates: int = 100
 
@@ -179,7 +180,7 @@ class PoolRetrievalGenerator:
             adduct = TEST_ADDUCTS.get(spectrum.adduct)
             if adduct is None:
                 continue
-            mass = adduct.neutral_mass(spectrum.precursor_mz)
+            mass = adduct.neutral_mass(spectrum.precursor_mz) / (1.0 + self.config.mass_offset_ppm * 1e-6)
             start, stop = self.pool.window(mass, self.config.ppm)
             for i in range(start, stop):
                 if self.proposable[i]:

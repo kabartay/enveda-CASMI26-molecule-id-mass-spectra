@@ -135,3 +135,23 @@ def test_aggregations_rank_by_their_rule(index: LibraryIndex) -> None:
 def test_config_rejects_unknown_aggregation() -> None:
     with pytest.raises(ValueError):
         LibrarySearchConfig(aggregation="median")
+
+
+def test_entropy_similarity_ranks_identical_spectrum_first(index: LibraryIndex) -> None:
+    query = MoleculeQuery("q", (_spectrum("q1", ISOMER_MASS, [110.0, 160.0, 210.0]),))
+    ranked = LibrarySearchGenerator(index, LibrarySearchConfig(similarity="entropy")).generate(query)
+    assert ranked[0].key == "BBBB"
+    assert ranked[0].features["library_cosine"] == pytest.approx(1.0, abs=1e-6)
+
+
+def test_unknown_similarity_rejected() -> None:
+    with pytest.raises(ValueError):
+        LibrarySearchConfig(similarity="dot")
+
+
+def test_mass_offset_recentres_the_window(index: LibraryIndex) -> None:
+    shifted = ISOMER_MASS * (1 + 15e-6)  # precursor reads 15 ppm high: outside a 10 ppm window
+    query = MoleculeQuery("q", (_spectrum("q1", shifted, [110.0, 160.0, 210.0]),))
+    assert LibrarySearchGenerator(index).generate(query) == []
+    found = LibrarySearchGenerator(index, LibrarySearchConfig(mass_offset_ppm=15.0)).generate(query)
+    assert found[0].key == "BBBB"

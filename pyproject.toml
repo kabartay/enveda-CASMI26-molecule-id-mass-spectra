@@ -6,7 +6,7 @@ requires-python = ">=3.11"
 license = { file = "LICENSE" }
 authors = [{ name = "Mukharbek Organokov" }]
 readme = "README.md"
-dependencies = ["rdkit==2026.3.3", "numpy", "pyarrow", "polars"]
+dependencies = ["rdkit==2026.3.3", "numpy", "pyarrow", "polars", "scipy"]
 
 [project.urls]
 Repository = "https://github.com/kabartay/enveda-CASMI26-molecule-id-mass-spectra"

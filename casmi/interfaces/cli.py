@@ -27,15 +27,16 @@ from pathlib import Path
 import polars as pl
 
 from casmi.adapters import coconut, structure_cache
+from casmi.adapters.fragments import FragmentScorer
 from casmi.adapters.library_index import LibraryIndex
-from casmi.adapters.library_search import AGGREGATIONS, LibrarySearchConfig, LibrarySearchGenerator
+from casmi.adapters.library_search import AGGREGATIONS, SIMILARITIES, LibrarySearchConfig, LibrarySearchGenerator
 from casmi.adapters.parquet_spectra import ParquetQuerySource, ParquetReferenceSource
 from casmi.adapters.pool_retrieval import CandidatePool, PoolRetrievalConfig, PoolRetrievalGenerator, TieredRanker
 from casmi.adapters.rdkit_structures import RdkitKeyer
 from casmi.adapters.structure_cache import StructureCache
 from casmi.adapters.submission_csv import CsvSubmission, SubmissionError, read, validate
 from casmi.application.evaluate import Evaluation, HoldoutSet, adoption_rule, build_holdout, evaluate
-from casmi.application.identify import IdentifyMolecules
+from casmi.application.identify import IdentifyMolecules, RankerChain
 from casmi.domain.adducts import TEST_ADDUCTS
 
 KEY_CACHE = "structure_keys.parquet"
@@ -79,8 +80,10 @@ def cmd_predict(args: argparse.Namespace) -> int:
         print(f"warning: {index_path} missing; run `python -m casmi build-library-index`")
     pool = load_pool(index) if args.pool else None
     if pool is not None:
-        generators.append(PoolRetrievalGenerator(pool, PoolRetrievalConfig(ppm=args.ppm)))
-        ranker = TieredRanker()
+        generators.append(
+            PoolRetrievalGenerator(pool, PoolRetrievalConfig(ppm=args.ppm, mass_offset_ppm=args.mass_offset))
+        )
+        ranker = pool_ranker(args.frag_weight)
     pipeline = IdentifyMolecules(generators=generators, ranker=ranker)
     predictions = pipeline(queries)
     CsvSubmission(args.out, [q.molecule_id for q in queries]).write(predictions)
@@ -145,7 +148,13 @@ def peak_rss_gb() -> float:
 
 def search_config(args: argparse.Namespace) -> LibrarySearchConfig:
     """Library-search settings from the command line."""
-    return LibrarySearchConfig(ppm=args.ppm, cosine_floor=args.floor, aggregation=args.aggregation)
+    return LibrarySearchConfig(
+        ppm=args.ppm,
+        cosine_floor=args.floor,
+        aggregation=args.aggregation,
+        similarity=args.similarity,
+        mass_offset_ppm=args.mass_offset,
+    )
 
 
 def cmd_build_library_index(args: argparse.Namespace) -> int:
@@ -164,6 +173,13 @@ def cmd_build_library_index(args: argparse.Namespace) -> int:
     return 0
 
 
+def pool_ranker(frag_weight: float) -> TieredRanker | RankerChain:
+    """Tiered merge, after fragment explanation of pool candidates when ``frag_weight`` > 0."""
+    if frag_weight > 0:
+        return RankerChain([FragmentScorer(weight=frag_weight), TieredRanker()])
+    return TieredRanker()
+
+
 def load_pool(index: LibraryIndex | None) -> CandidatePool | None:
     """COCONUT cache plus the indexed training structures, or ``None`` (with a warning) without the cache."""
     path = cache_dir() / COCONUT_CACHE
@@ -180,6 +196,7 @@ def library_evaluation(
     protocol: str,
     hidden_libs: list[str],
     pool: CandidatePool | None = None,
+    frag_weight: float = 0.0,
 ) -> tuple[Evaluation, set[str]]:
     """Score library search (and pool retrieval, if given) fold by fold, each fold with its own mask.
 
@@ -202,8 +219,12 @@ def library_evaluation(
         ranker = None
         if pool is not None:
             hidden = set(index.keys) - in_library
-            generators.append(PoolRetrievalGenerator(pool, PoolRetrievalConfig(ppm=config.ppm), hidden))
-            ranker = TieredRanker()
+            generators.append(
+                PoolRetrievalGenerator(
+                    pool, PoolRetrievalConfig(ppm=config.ppm, mass_offset_ppm=config.mass_offset_ppm), hidden
+                )
+            )
+            ranker = pool_ranker(frag_weight)
         predictions |= IdentifyMolecules(generators, ranker)(queries)
         with_spectra |= {q.molecule_id for q in queries if q.molecule_id in in_library}
     return evaluate(holdout.answers, predictions, RdkitKeyer()), with_spectra
@@ -228,9 +249,17 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
     )
     for aggregation in args.aggregation or [LibrarySearchConfig().aggregation]:
         for ppm in args.ppm or [LibrarySearchConfig().ppm]:
-            config = LibrarySearchConfig(ppm=ppm, cosine_floor=args.floor, aggregation=aggregation)
+            config = LibrarySearchConfig(
+                ppm=ppm,
+                cosine_floor=args.floor,
+                aggregation=aggregation,
+                similarity=args.similarity,
+                mass_offset_ppm=args.mass_offset,
+            )
             began = time.time()
-            result, with_spectra = library_evaluation(index, holdout, config, args.protocol, hidden_libs, pool)
+            result, with_spectra = library_evaluation(
+                index, holdout, config, args.protocol, hidden_libs, pool, args.frag_weight
+            )
             elapsed = time.time() - began
             known = result.subset(with_spectra)
             unknown = result.subset(set(holdout.answers) - with_spectra)
@@ -256,6 +285,7 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
                     "hidden_libraries": hidden_libs,
                     "config": asdict(config),
                     "pool": pool is not None,
+                    "frag_weight": args.frag_weight,
                     "max_queries": args.max_queries,
                     "mrr": result.mrr,
                     "recall": result.recall,
@@ -295,6 +325,9 @@ def add_search_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument("--ppm", type=float, default=default.ppm, help="neutral-mass window (ppm)")
     p.add_argument("--floor", type=float, default=default.cosine_floor, help="cosine floor")
     p.add_argument("--aggregation", choices=AGGREGATIONS, default=default.aggregation)
+    p.add_argument("--similarity", choices=SIMILARITIES, default=default.similarity)
+    p.add_argument("--frag-weight", type=float, default=0.0, help="fragment explanation weight (pool; 0 = off)")
+    p.add_argument("--mass-offset", type=float, default=0.0, help="instrument precursor offset (ppm)")
     p.add_argument("--pool", action="store_true", help="add COCONUT + training pool retrieval (tiered merge)")
 
 
@@ -349,6 +382,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--aggregation", choices=AGGREGATIONS, action="append", help="repeatable; default max")
     p.add_argument("--floor", type=float, default=LibrarySearchConfig().cosine_floor, help="cosine floor")
     p.add_argument("--pool", action="store_true", help="add COCONUT + training pool retrieval (tiered merge)")
+    p.add_argument("--similarity", choices=SIMILARITIES, default="cosine")
+    p.add_argument("--frag-weight", type=float, default=0.0, help="fragment explanation weight (pool; 0 = off)")
+    p.add_argument("--mass-offset", type=float, default=0.0, help="instrument precursor offset (ppm)")
     p.set_defaults(func=cmd_evaluate)
 
     p = sub.add_parser("compare", help="adoption rule on two saved runs")

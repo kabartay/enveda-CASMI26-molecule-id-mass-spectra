@@ -47,6 +47,7 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
 | 2026-11-16 | library search, max, 5 / 20 ppm | same | 0.8793 / 0.8954 | both significantly worse than 10 ppm |
 | 2026-11-16 | library search, max, 10 ppm | enveda-180, 5 folds, class1, 1,000 | 0.0095 | 988 structures have no other-library spectra |
 | 2026-11-16 | library search, max, 10 ppm (kernel v2, `667b2cb`) | public LB | 0.142 | first submission; public notebooks 0.482-0.489, median 0.433 |
+| 2026-11-17 | library search, entropy similarity (A1), max, 10 ppm | np-examples, 5 folds, class1, 250 | 0.9181 | +0.018, CI +0.003 to +0.035; folds 1 (-0.010) and 4 (-0.008) lose: not adopted |
 
 ## 5. Findings
 
@@ -121,6 +122,37 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
 - 2026-11-17: class-2 evaluation set: natural-product structures held out structure-disjoint (np-examples
   first, then riken, mona and msdial structures that are in COCONUT), with the pool = COCONUT + training
   minus the held-out fold.
+
+- 2026-11-17: timsTOF precursor offset (A2, `scripts/experiments/mass_offset.py`, MEASURED on test-like
+  spectra): np-examples median +1.54 ppm (n = 1,183; [M+H]+ +2.00, [M-H]- +0.57, formate +0.19), 99% within
+  +/-6.3 ppm of the median and +/-6.5 ppm of zero; enveda-180 median +0.99 ppm (n = 821,960; [M+H]+ +0.72,
+  [M-H]- +2.48). The public claim of +1.4 ppm holds for np-examples. The offset depends on adduct and
+  library, so a single correction is modest; the useful part is the tighter window (+/-7 ppm around the
+  offset keeps 99%, against +/-10 now).
+- 2026-11-17: entropy similarity (A1) and spectrum_mean both gain about +0.02 on class1 with CIs above zero
+  and both fail the every-fold condition on one or two folds of 50 molecules. Decide both again on a
+  larger class-1 query set (step 6) before adopting.
+
+## 5a. Ideas adopted from public notebooks (2026-11-17)
+
+Read as text, re-implemented in this codebase, adopted only through the adoption rule. Numbers are the
+public authors' claims, not ours. Order is the planned order.
+
+| # | Idea | Their evidence | Where it goes |
+|---|---|---|---|
+| A1 | Entropy similarity (Li et al., Nat. Methods 2021) with entropy weighting of low-entropy spectra (intensity^(0.25+0.25 S) when S < 3), linear intensities, 0.2% floor | "outperforms sqrt cosine" | `domain/peaks.py`, a library-search option; class1 comparison |
+| A2 | timsTOF systematic mass offset (+1.4 ppm claimed); window centred on it and tighter (8.5 ppm: class-2 MRR 0.521 -> 0.524); wider fallback (30 ppm) when the window is empty | measured on their panel | measure the offset on np-examples, then a window option |
+| A3 | Analogue propagation: one representative spectrum per training structure; query vs references within +/-200 Da, similarity max(direct, shifted by the mass difference); keep the best 100 analogues; candidate score max over analogues of Tanimoto x sim^4 | 0.205 -> 0.266 with A4 and a GBDT; p = 1 / 3 / 4 gave 0.498 / 0.521 / 0.525 | new generator feature; needs fingerprints for the pool |
+| A4 | Fragment explanation (MetFrag-style): break 1-2 bonds (skip molecules over 34 bonds), fragment masses +/-2 H, protonated or deprotonated; score = share of sqrt intensity explained within 0.01 Da | part of 0.266 | adapter feature for pool candidates |
+| A5 | Spectrum-to-fingerprint network: peaks as tokens (sinusoidal m/z and neutral-loss embeddings), precursor/adduct/instrument/CE token, transformer, Morgan r2/r3 + RDKit path + MACCS bits; candidate score = fingerprint . logits | 0.266 -> 0.30-0.34 | its own change; GPU or a smaller CPU model |
+| A6 | Learned ranker on per-molecule features: raw value, rank within the molecule, gap to the molecule's best, z-score, agreement between channels; class-mix sample weights hedged over two priors; 4-seed bagging | +0.003 (hedge), 0.006 seed noise removed | LightGBM change (step 5) |
+| A7 | Leader-safe fusion: keep rank 1 when library evidence is strong, let other signals reorder ranks 2-25 only; reciprocal-rank fusion 1/(3+b) + w/(3+n) | rank-1 changes lost 0.02-0.11 on their board | merge rule after A6 |
+| A8 | PubChem popularity prior log(1+SIDs) + log(1+PMIDs), ranks 2-25 only | +0.008 on their panel | needs a PubChem extract (licence check) |
+| A9 | External spectral libraries (MassBank, MoNA releases) not in train, drop the competition's own subset; promote cosine >= 0.80 to rank 1 | +0.003 | check overlap with train first |
+| A10 | In-test molecular network: link test spectra at modified cosine >= 0.6 with >= 6 peaks; candidates gain w^4 x Tanimoto to linked neighbours' top 5; z(-log rank) + 0.35 z(neighbour score) | +0.001 to +0.004 | late, after A6 |
+
+Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA asset collection, NPAtlas
+(CC BY-NC), knob-tuning of the public pipeline.
 
 ## 6. Ideas not yet tried
 
