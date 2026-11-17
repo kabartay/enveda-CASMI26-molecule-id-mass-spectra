@@ -176,6 +176,14 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   at both: ADOPT, weight 0.1 (same gain, smaller weight; the two were not compared head to head). The same caveat
   as COCONUT entries applies: np-examples are well-known compounds, and popularity rewards exactly that. In the
   final pipeline popularity enters A6 as a feature (`pool_popularity`), so A6 is retrained with it.
+- 2026-11-17: pool checks batch 4 (`pool_checks_4.sh`, MEASURED). A9 external MassBank on class1: 0.9003 -> 0.9003,
+  no molecule changes: the non-regression condition holds. Its gain cannot be measured offline (every validation
+  structure is in train); it can only help test molecules among the 995 MassBank structures absent from train.
+  Kept in the pipeline as harmless; the LB decides. A10 in-batch network (lam 0.35): class1 0.9003 -> 0.9016
+  (+0.001, CI -0.001 to +0.004, fold 2 -0.0001): no harm, not adopted for class1 alone; disjoint with A3 + A4
+  0.2033 -> 0.2195 (+0.016, CI +0.006 to +0.027), every fold gains: ADOPT. The validation batch is 250 molecules;
+  the test batch is about 400 from the same kind of panel, so links should be at least as common. A10 reorders the
+  final list, so in the combined pipeline it runs after A6.
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 
