@@ -6,7 +6,7 @@
 ## 2. LB ablations
 
 - [x] 2.1 Ablation A (`ranker-noprior`): offline mixed MRR, Kaggle run, owner-approved submission, public LB
-- [ ] 2.2 Ablation B (`ranker-fp`, `scripts/experiments/lb_ablation_fp.sh`): offline mixed MRR, Kaggle run, submission, public LB
+- [x] 2.2 Ablation B (`ranker-fp`, `scripts/experiments/lb_ablation_fp.sh`): offline mixed MRR, Kaggle run, submission, public LB
 
 ## 3. LB-calibrated check
 

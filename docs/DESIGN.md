@@ -49,6 +49,7 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
 | 2026-11-16 | library search, max, 10 ppm (kernel v2, `667b2cb`) | public LB | 0.142 | first submission; public notebooks 0.482-0.489, median 0.433 |
 | 2026-11-17 | pool + A2 A3 A4 A8 A9 + A6 ranker (kernel v3, `a433ae3`) | public LB | 0.219 | +0.077; check set (mixed) 0.904; public A3 + A4 + GBDT reached 0.266 |
 | 2026-11-17 | same, ranker without the prior features (ablation A, kernel v4, `f56db1a`) | public LB | 0.289 | +0.070 over v3; check set (mixed) 0.806 (-0.098): offline and LB move in opposite directions |
+| 2026-11-17 | same, plus A5 fp_ll as a ranker feature (ablation B, kernel v5, `80c191f`) | public LB | 0.290 | +0.001 over v4: neutral, as offline (0.8064 -> 0.8064) |
 | 2026-11-17 | library search, entropy similarity (A1), max, 10 ppm | np-examples, 5 folds, class1, 250 | 0.9181 | +0.018, CI +0.003 to +0.035; folds 1 (-0.010) and 4 (-0.008) lose: not adopted |
 | 2026-11-17 | library search, max, mass offset +1.5 ppm, 7 ppm window (A2) | same | 0.8982 | -0.002, CI -0.011 to +0.004: not adopted for class 1; re-test on the pool, where the window size matters |
 
@@ -230,6 +231,10 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   pipeline score) fit np-examples' bias and hurt on the hidden test. The mixed check therefore ranks these two
   pipelines the wrong way round; any decision it made on prior features is suspect until step 6. Ablation B goes
   out as kernel v5 on ranker-noprior-fp (the better base).
+- 2026-11-17: LB ablation B, MEASURED: kernel v5 (`80c191f`, ranker-noprior-fp with the A5 model at weight 0;
+  `predict` 3,129 s, about 89 min in all) scores public LB 0.290, against 0.289 for v4. Neutral on the LB as
+  offline: A5 as a ranker input adds nothing measurable here; the public fingerprint gains (+0.03 to +0.07) come
+  from fingerprint-ranked candidates, not from a feature on our candidate lists. Best submission so far: v5.
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 
