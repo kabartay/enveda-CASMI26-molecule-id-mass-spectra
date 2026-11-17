@@ -133,3 +133,11 @@ def test_hidden_structure_in_pubchemlite_only_stays(index: LibraryIndex) -> None
     pool = CandidatePool.build(COCONUT, index, extra)
     keys = {c.key for c in PoolRetrievalGenerator(pool, hidden_keys={"TRAIN"}).generate(_query([100.0]))}
     assert "TRAIN" in keys
+
+
+def test_pubchemlite_parquet_round_trip(tmp_path) -> None:
+    from casmi.adapters import pubchemlite
+
+    path = tmp_path / "pcl.parquet"
+    PUBCHEMLITE.write_parquet(path)
+    assert pubchemlite.load(path).equals(PUBCHEMLITE)

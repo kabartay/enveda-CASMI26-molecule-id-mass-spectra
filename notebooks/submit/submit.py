@@ -4,9 +4,12 @@ Inputs (attached as Kaggle datasets, all private):
   - the competition data, mounted at /kaggle/input/enveda-casmi26-molecule-id-mass-spectra
   - casmi-wheels: RDKit 2026.3.3 (the metric's version) and polars 2.1.0 (the tested version)
   - casmi-code: this repository's ``casmi`` package
+  - casmi-extra: coconut.parquet (COCONUT metric-key cache), pubchemlite.parquet (slim PubChemLite),
+    external_index/ (MassBank, permissive licences only) and ranker-all/ (LightGBM ranker trained on the
+    competition's training data, hence private)
 
-Steps: build the structure-key cache and the library index from train.parquet inside the run (derived
-data is never uploaded), then predict test.parquet and validate the submission.
+Steps: build the structure-key cache and the library index from train.parquet inside the run, then predict
+test.parquet with the adopted pipeline (docs/DESIGN.md: pool + A2 + A3 + A4 + A8 + A9 + A6) and validate.
 """
 
 import glob
@@ -46,9 +49,9 @@ subprocess.run(
     [
         sys.executable,
         "-c",
-        "import numpy, pyarrow, polars, rdkit; "
+        "import numpy, pyarrow, polars, rdkit, scipy, lightgbm; "
         "print('numpy', numpy.__version__, 'pyarrow', pyarrow.__version__, 'polars', polars.__version__, "
-        "'rdkit', rdkit.__version__)",
+        "'rdkit', rdkit.__version__, 'scipy', scipy.__version__, 'lightgbm', lightgbm.__version__)",
     ],
     check=True,
 )
@@ -57,16 +60,29 @@ package = os.path.dirname(os.path.dirname(find("**/adapters/library_search.py"))
 SRC = "/kaggle/working/src"
 shutil.copytree(package, os.path.join(SRC, "casmi"), dirs_exist_ok=True)
 data_dir = os.path.dirname(find("**/test.parquet"))
+CACHE = "/kaggle/working/cache"
+extra = os.path.dirname(find("**/coconut.parquet"))
+os.makedirs(CACHE, exist_ok=True)
+shutil.copy(os.path.join(extra, "coconut.parquet"), CACHE)
+shutil.copytree(os.path.join(extra, "external_index"), os.path.join(CACHE, "external_index"), dirs_exist_ok=True)
 
 ENV = dict(
     os.environ,
     PYTHONPATH=SRC,
     CASMI_DATA=data_dir,
-    CASMI_CACHE="/kaggle/working/cache",
+    CASMI_CACHE=CACHE,
+    CASMI_PUBCHEMLITE=os.path.join(extra, "pubchemlite.parquet"),
 )
+PIPELINE = [
+    "--pool", "--pool-ppm", "7", "--pool-offset", "1.5",
+    "--analog-weight", "1", "--frag-weight", "1",
+    "--pubchemlite", "--popularity-weight", "0.1",
+    "--external",
+    "--ranker", os.path.join(extra, "ranker-all"),
+]  # fmt: skip
 run("build-key-cache", "--workers", str(os.cpu_count() or 4))
 run("build-library-index")
-run("predict", "--out", "/kaggle/working/submission.csv")
+run("predict", *PIPELINE, "--out", "/kaggle/working/submission.csv")
 run("check-submission", "/kaggle/working/submission.csv")
-for scratch in ("/kaggle/working/cache", SRC):  # keep only submission.csv as output
+for scratch in (CACHE, SRC):  # keep only submission.csv as output
     shutil.rmtree(scratch, ignore_errors=True)

@@ -19,7 +19,12 @@ DEFAULT_CSV = Path("data/external/pubchemlite/PubChemLite_exposomics_20260925.cs
 
 
 def load(csv_path: str | Path = DEFAULT_CSV) -> pl.DataFrame:
-    """One row per InChIKey first block: key, SMILES, monoisotopic mass and the three counts."""
+    """One row per InChIKey first block: key, SMILES, monoisotopic mass and the three counts.
+
+    A ``.parquet`` path is read as a table already written by ``load`` (the slim copy shipped to Kaggle).
+    """
+    if Path(csv_path).suffix == ".parquet":
+        return pl.read_parquet(csv_path)
     return (
         pl.read_csv(
             csv_path,

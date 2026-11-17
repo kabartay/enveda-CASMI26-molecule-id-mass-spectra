@@ -11,6 +11,7 @@ approval first (5 submissions a day, 2 final picks).
 | Competition data | `train.parquet`, `test.parquet` (mounted by Kaggle) | competition only |
 | `casmi-code` | the `casmi` package at a committed sha | private dataset |
 | `casmi-wheels` | `rdkit==2026.3.3` wheels for CPython 3.11 to 3.13 and `polars==2.1.0` (abi3), Linux x86_64 | private dataset |
+| `casmi-extra` | `coconut.parquet` (COCONUT metric-key cache, CC0), `pubchemlite.parquet` (slim PubChemLite, CC BY 4.0), `external_index/` (MassBank CC0/BY/BY-SA records), `ranker-all/` (LightGBM ranker trained on competition data) | private dataset; never public (the ranker derives from competition data) |
 
 The Kaggle image runs Python 3.13 (found 2026-11-16, when the first dry run failed on a missing cp313
 wheel). The notebook prints the Python version and imports every dependency before the long build, so a
@@ -25,7 +26,7 @@ and the library index inside the run.
 2. Stage the inputs: `KAGGLE_USER=<username> scripts/kaggle/package.sh` (writes `build/kaggle/`).
 3. With approval, upload them: `kaggle datasets create -p build/kaggle/casmi-code --dir-mode zip` the first time
    (private by default; `--dir-mode zip` uploads the package folder), then `kaggle datasets version -p build/kaggle/casmi-code --dir-mode zip -m "<sha>"`; the
-   same for `casmi-wheels`.
+   same for `casmi-wheels` and `casmi-extra`.
 4. Push the kernel (`notebooks/submit/kernel-metadata.json`, private, CPU, internet off):
    `kaggle kernels push -p notebooks/submit`. The kernel runs on the
    visible test, which is copied from train, so its score there means nothing; check the log for

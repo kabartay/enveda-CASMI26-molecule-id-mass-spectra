@@ -283,12 +283,15 @@ def cmd_build_external_index(args: argparse.Namespace) -> int:
 
 
 def load_pool(index: LibraryIndex | None, with_pubchemlite: bool = False) -> CandidatePool | None:
-    """COCONUT cache, the indexed training structures and optionally PubChemLite; ``None`` without the cache."""
+    """COCONUT cache, the indexed training structures and optionally PubChemLite; ``None`` without the cache.
+
+    ``CASMI_PUBCHEMLITE`` overrides the PubChemLite path (CSV, or the slim parquet ``load`` writes).
+    """
     path = cache_dir() / COCONUT_CACHE
     if not path.exists():
         print(f"warning: {path} missing; run `python -m casmi build-coconut-cache`")
         return None
-    extra = pubchemlite.load() if with_pubchemlite else None
+    extra = pubchemlite.load(os.environ.get("CASMI_PUBCHEMLITE", pubchemlite.DEFAULT_CSV)) if with_pubchemlite else None
     return CandidatePool.build(pl.read_parquet(path), index, extra)
 
 
