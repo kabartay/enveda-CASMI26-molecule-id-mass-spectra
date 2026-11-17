@@ -214,6 +214,10 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   dominate the zero-spectra split), which the hidden test does not share to the same degree. The public ladder
   (fingerprint network +0.03 to +0.07 on the LB) also suggests A5 was rejected by a biased check, not on merit.
   Next: an LB-calibrated check (step 6), and LB ablations of the prior features, before more offline tuning.
+- 2026-11-17: LB ablation A (`add-lb-calibration`), offline: the ranker without score, popularity, COCONUT entries,
+  annotation level, annotation types and the PubChemLite flag scores 0.806 on the mixed check (class1 0.871,
+  disjoint 0.742), against 0.904 with them (-0.098, every fold loses). Expected: those features carry the
+  np-examples bias. Submitted as kernel v4 to see whether the LB moves the other way.
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 

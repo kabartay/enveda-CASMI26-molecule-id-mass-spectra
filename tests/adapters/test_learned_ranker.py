@@ -84,3 +84,18 @@ def test_offline_leader_safe_pins_confident_match() -> None:
     out = lr.leader_safe(rows, "learned", tau=0.8)["leader_safe"].to_list()
     assert out[0] > out[1] > out[2]  # molecule a: the 0.9 match pinned
     assert out[3:] == [0.1, 0.8]  # molecule b: 0.5 below tau, unchanged
+
+
+def test_dropping_the_revealing_feature_removes_its_signal(tmp_path) -> None:
+    names = lr.feature_names(drop=["frag_explained", "score"])
+    assert "frag_explained" not in names and "frag_explained_gap" not in names and "score_rank" not in names
+    rows = lr.cross_fold(_dump(), seeds=(0,), drop=["frag_explained"])
+    assert np.mean(list(lr.reciprocal_ranks(rows, "learned").values())) < 0.4
+    models = lr.train(lr.with_relative_features(_dump(20)), seeds=(0,), rounds=5, drop=["frag_explained"])
+    lr.save(models, tmp_path)
+    assert lr.load(tmp_path)[0].feature_name() == lr.feature_names(drop=["frag_explained"])
+
+
+def test_unknown_dropped_feature_is_refused() -> None:
+    with pytest.raises(ValueError):
+        lr.feature_names(drop=["no_such_feature"])

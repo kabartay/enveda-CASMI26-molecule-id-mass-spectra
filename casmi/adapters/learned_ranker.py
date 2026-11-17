@@ -12,7 +12,7 @@ never saw it; the per-molecule reciprocal ranks go to a run file for the adoptio
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from pathlib import Path
 
 import lightgbm as lgb
@@ -90,35 +90,50 @@ def with_relative_features(rows: pl.DataFrame) -> pl.DataFrame:
     return rows
 
 
-def feature_names() -> list[str]:
-    """Column order of the model's input."""
-    return [
+def feature_names(drop: Collection[str] = ()) -> list[str]:
+    """Column order of the model's input.
+
+    Args:
+        drop: Base features to leave out, with their ``_gap`` and ``_rank`` forms (for ablations).
+    """
+    names = [
         *BASE_FEATURES,
         *[f"{n}_gap" for n in RELATIVE],
         *[f"{n}_rank" for n in RELATIVE],
         "log_n_candidates",
         "from_library",
     ]
+    dropped = set(drop)
+    unknown = dropped - set(names)
+    if unknown:
+        raise ValueError(f"unknown features: {sorted(unknown)}")
+    return [n for n in names if n not in dropped and n.removesuffix("_gap").removesuffix("_rank") not in dropped]
 
 
-def _grouped(rows: pl.DataFrame) -> tuple[np.ndarray, np.ndarray, list[int]]:
+def _grouped(rows: pl.DataFrame, names: Sequence[str]) -> tuple[np.ndarray, np.ndarray, list[int]]:
     rows = rows.sort("molecule", maintain_order=True)
-    x = rows.select(feature_names()).to_numpy()
+    x = rows.select(names).to_numpy()
     y = rows["label"].cast(pl.Int32).to_numpy()
     groups = rows.group_by("molecule", maintain_order=True).len()["len"].to_list()
     return x, y, groups
 
 
-def train(rows: pl.DataFrame, seeds: Sequence[int] = (0, 1, 2, 3), rounds: int = 300) -> list[lgb.Booster]:
-    """One LightGBM lambdarank model per seed on ``rows`` (already through ``with_relative_features``)."""
-    x, y, groups = _grouped(rows)
-    data = lgb.Dataset(x, y, group=groups, feature_name=feature_names(), free_raw_data=False)
+def train(
+    rows: pl.DataFrame, seeds: Sequence[int] = (0, 1, 2, 3), rounds: int = 300, drop: Collection[str] = ()
+) -> list[lgb.Booster]:
+    """One LightGBM lambdarank model per seed on ``rows`` (already through ``with_relative_features``).
+
+    ``drop`` leaves base features out (see ``feature_names``); the models remember the columns they use.
+    """
+    names = feature_names(drop)
+    x, y, groups = _grouped(rows, names)
+    data = lgb.Dataset(x, y, group=groups, feature_name=names, free_raw_data=False)
     return [lgb.train({**PARAMS, "seed": s}, data, num_boost_round=rounds) for s in seeds]
 
 
 def predict(models: Sequence[lgb.Booster], rows: pl.DataFrame) -> np.ndarray:
-    """Mean model score of each row (rows through ``with_relative_features``)."""
-    x = rows.select(feature_names()).to_numpy()
+    """Mean model score of each row (rows through ``with_relative_features``), on the models' own columns."""
+    x = rows.select(models[0].feature_name()).to_numpy()
     return np.mean([m.predict(x) for m in models], axis=0)
 
 
@@ -148,13 +163,13 @@ def leader_safe(rows: pl.DataFrame, score: str, tau: float) -> pl.DataFrame:
     )
 
 
-def cross_fold(rows: pl.DataFrame, seeds: Sequence[int] = (0, 1, 2, 3)) -> pl.DataFrame:
-    """Leave-one-fold-out predictions in column ``learned``."""
+def cross_fold(rows: pl.DataFrame, seeds: Sequence[int] = (0, 1, 2, 3), drop: Collection[str] = ()) -> pl.DataFrame:
+    """Leave-one-fold-out predictions in column ``learned``; ``drop`` as in ``train``."""
     rows = with_relative_features(rows)
     parts = []
     for fold in sorted(rows["fold"].unique().to_list()):
         test = rows.filter(pl.col("fold") == fold)
-        models = train(rows.filter(pl.col("fold") != fold), seeds)
+        models = train(rows.filter(pl.col("fold") != fold), seeds, drop=drop)
         parts.append(test.with_columns(pl.Series("learned", predict(models, test))))
     return pl.concat(parts)
 
@@ -165,15 +180,21 @@ def save(models: Sequence[lgb.Booster], directory: str | Path) -> None:
     directory.mkdir(parents=True, exist_ok=True)
     for i, m in enumerate(models):
         m.save_model(str(directory / f"model_{i}.txt"))
-    (directory / "features.json").write_text(json.dumps(feature_names()))
+    (directory / "features.json").write_text(json.dumps(models[0].feature_name()))
 
 
 def load(directory: str | Path) -> list[lgb.Booster]:
-    """Models written by ``save``; refuses a feature list that differs from this code's."""
+    """Models written by ``save``; refuses features this code does not compute or a mismatched model file."""
     directory = Path(directory)
-    if json.loads((directory / "features.json").read_text()) != feature_names():
-        raise ValueError(f"{directory} was trained on a different feature list")
-    return [lgb.Booster(model_file=str(p)) for p in sorted(directory.glob("model_*.txt"))]
+    names = json.loads((directory / "features.json").read_text())
+    if not set(names) <= set(feature_names()):
+        raise ValueError(
+            f"{directory} uses features this code does not compute: {sorted(set(names) - set(feature_names()))}"
+        )
+    models = [lgb.Booster(model_file=str(p)) for p in sorted(directory.glob("model_*.txt"))]
+    if any(m.feature_name() != names for m in models):
+        raise ValueError(f"{directory}: a model's features differ from features.json")
+    return models
 
 
 class LearnedRanker:

@@ -247,7 +247,7 @@ def pool_ranker(
     if analog_weight > 0 and index is not None:
         reps = Representatives.build(index, allowed)
         rankers.append(AnalogScorer(index, reps, weight=analog_weight, mass_offset_ppm=mass_offset_ppm))
-    if fp_model is not None and fp_weight > 0:
+    if fp_model is not None:  # weight 0 adds the fp_ll feature for the learned ranker only
         rankers.append(fingerprint_model.FingerprintScorer(fp_model, weight=fp_weight))
     if frag_weight > 0:
         rankers.append(FragmentScorer(weight=frag_weight))
@@ -354,11 +354,7 @@ def library_evaluation(
                     hidden,
                 )
             )
-            fp_model = (
-                fingerprint_model.FingerprintMLP.load(fp_models / f"fold{fold}.npz")
-                if fp_models and fp_weight > 0
-                else None
-            )
+            fp_model = fingerprint_model.FingerprintMLP.load(fp_models / f"fold{fold}.npz") if fp_models else None
             ranker = pool_ranker(
                 frag_weight,
                 analog_weight,
@@ -542,7 +538,8 @@ def cmd_train_ranker(args: argparse.Namespace) -> int:
     rows = pl.read_parquet(args.dump)
     run = json.loads(Path(args.run).read_text())
     start = time.time()
-    scored = learned_ranker.cross_fold(rows, seeds=range(args.seeds))
+    drop = args.drop_feature or []
+    scored = learned_ranker.cross_fold(rows, seeds=range(args.seeds), drop=drop)
     rr = {m: 0.0 for m in run["rr"]} | learned_ranker.reciprocal_ranks(scored, "learned")
     mrr = float(np.mean(list(rr.values())))
     print(
@@ -552,7 +549,9 @@ def cmd_train_ranker(args: argparse.Namespace) -> int:
     if args.name:
         out = Path("runs") / f"{args.name}.json"
         out.write_text(
-            json.dumps({**run, "ranker": "lightgbm", "dump": str(args.dump), "mrr": mrr, "rr": rr}, indent=1)
+            json.dumps(
+                {**run, "ranker": "lightgbm", "dump": str(args.dump), "dropped": drop, "mrr": mrr, "rr": rr}, indent=1
+            )
         )
         print(f"wrote {out}")
     if args.leader_tau is not None:
@@ -567,7 +566,7 @@ def cmd_train_ranker(args: argparse.Namespace) -> int:
             print(f"wrote {out}")
     if args.save:
         learned_ranker.save(
-            learned_ranker.train(learned_ranker.with_relative_features(rows), range(args.seeds)), args.save
+            learned_ranker.train(learned_ranker.with_relative_features(rows), range(args.seeds), drop=drop), args.save
         )
         print(f"saved models to {args.save}")
     return 0
@@ -673,6 +672,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--run", required=True, help="the evaluate run (runs/NAME.json) that wrote the dump")
     p.add_argument("--name", help="save per-molecule scores to runs/NAME.json")
     p.add_argument("--save", help="train on every fold and write the models to this directory")
+    p.add_argument("--drop-feature", action="append", help="leave this base feature out (repeatable; ablations)")
     p.add_argument("--seeds", type=int, default=4)
     p.add_argument("--leader-tau", type=float, help="also score the leader-safe rule (A7) at this cosine")
     p.set_defaults(func=cmd_train_ranker)

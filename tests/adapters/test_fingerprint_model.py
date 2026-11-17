@@ -64,6 +64,9 @@ def test_training_learns_and_scores_the_right_candidate(data: fm.TrainingData, t
     out = {c.key: c for c in fm.FingerprintScorer(model).rank(query, cands)}
     assert out["AAAA"].features["fp_ll"] > out["BBBB"].features["fp_ll"]
     assert out["AAAA"].score > out["BBBB"].score
+    feature_only = {c.key: c for c in fm.FingerprintScorer(model, weight=0.0).rank(query, cands)}
+    assert feature_only["AAAA"].score == feature_only["BBBB"].score == 0.0  # weight 0: feature, no rescoring
+    assert feature_only["AAAA"].features["fp_ll"] == out["AAAA"].features["fp_ll"]
 
 
 def test_excluded_fold_is_not_trained_on(data: fm.TrainingData) -> None:

@@ -5,8 +5,8 @@ Inputs (attached as Kaggle datasets, all private):
   - casmi-wheels: RDKit 2026.3.3 (the metric's version) and polars 2.1.0 (the tested version)
   - casmi-code: this repository's ``casmi`` package
   - casmi-extra: coconut.parquet (COCONUT metric-key cache), pubchemlite.parquet (slim PubChemLite),
-    external_index/ (MassBank, permissive licences only) and ranker-all/ (LightGBM ranker trained on the
-    competition's training data, hence private)
+    external_index/ (MassBank, permissive licences only), ranker-*/ (LightGBM rankers trained on the
+    competition's training data, hence private) and fp_models/full.npz (A5 model, likewise private)
 
 Steps: build the structure-key cache and the library index from train.parquet inside the run, then predict
 test.parquet with the adopted pipeline (docs/DESIGN.md: pool + A2 + A3 + A4 + A8 + A9 + A6) and validate.
@@ -20,6 +20,8 @@ import sys
 import time
 
 INPUT = "/kaggle/input"
+RANKER = "ranker-noprior"  # a directory of casmi-extra: ranker-all, ranker-noprior, ranker-fp (docs/DESIGN.md)
+FP_MODEL = None  # "fp_models/full.npz" adds the A5 fp_ll feature (weight 0) for a ranker trained with it
 
 
 def find(pattern: str) -> str:
@@ -78,8 +80,11 @@ PIPELINE = [
     "--analog-weight", "1", "--frag-weight", "1",
     "--pubchemlite", "--popularity-weight", "0.1",
     "--external",
-    "--ranker", os.path.join(extra, "ranker-all"),
+    "--ranker", os.path.join(extra, RANKER),
 ]  # fmt: skip
+if FP_MODEL:
+    PIPELINE += ["--fp-model", os.path.join(extra, FP_MODEL), "--fp-weight", "0"]
+print(f"ranker {RANKER}, fingerprint model {FP_MODEL}", flush=True)
 run("build-key-cache", "--workers", str(os.cpu_count() or 4))
 run("build-library-index")
 run("predict", *PIPELINE, "--out", "/kaggle/working/submission.csv")

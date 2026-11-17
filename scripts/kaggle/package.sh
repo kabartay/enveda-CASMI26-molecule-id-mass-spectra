@@ -23,7 +23,10 @@ done
 uvx pip download --quiet --only-binary=:all: --platform manylinux_2_28_x86_64 --platform manylinux_2_17_x86_64 \
   --platform manylinux2014_x86_64 --python-version 313 --dest "$out/casmi-wheels" polars==2.1.0
 for f in coconut.parquet pubchemlite.parquet; do cp "data/cache/$f" "$out/casmi-extra/"; done
-cp -R data/cache/external_index data/cache/ranker-all "$out/casmi-extra/"
+cp -R data/cache/external_index data/cache/ranker-* "$out/casmi-extra/"
+if [ -f data/cache/fp_models/fp_models/full.npz ]; then
+  mkdir -p "$out/casmi-extra/fp_models" && cp data/cache/fp_models/fp_models/full.npz "$out/casmi-extra/fp_models/"
+fi
 sha=$(git rev-parse --short HEAD)
 for name in casmi-code casmi-wheels casmi-extra; do
   cat > "$out/$name/dataset-metadata.json" <<JSON
