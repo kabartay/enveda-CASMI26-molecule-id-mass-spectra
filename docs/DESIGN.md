@@ -144,7 +144,8 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   on 124k for the full model). BCE fell from 0.077 (epoch 1) to 0.060 (epoch 20) on every fold, still
   falling slowly, so more epochs fit in the 9 h limit if A5 passes. Ranking effect pending (pool checks 5).
 - 2026-11-17: COCONUT metric-key cache build is the bottleneck: 140 ms per structure under the shared
-  machine's load (about 270), 738,793 rows, 6 workers, so about 5 h wall time with no progress output.
+  machine's load (about 270), 738,793 rows, 6 workers, no progress output. MEASURED: 15,221 s (4.2 h),
+  5 rows without a key, 473,151 distinct metric keys, peak RSS 0.9 GB, 17.6 MB parquet.
   A rebuild should log progress and could run on a Kaggle CPU kernel (COCONUT is external, not competition data).
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
