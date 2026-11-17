@@ -154,15 +154,21 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   A3 (analogues) 0.182, +0.011 (CI +0.006 to +0.016): ADOPT, but 4.5 s/molecule. A4 (fragments) 0.193, +0.021
   (CI +0.013 to +0.032): ADOPT. A3 + A4 0.203, +0.032 (CI +0.020 to +0.045), recall@25 0.752: ADOPT.
   class1 with the pool 0.900 -> 0.903, no fold drops (task 3.3 met).
-- 2026-11-17: A6 trained on disjoint queries alone reached 0.806 (from 0.203); this is a protocol artefact, not a
-  result. Under disjoint the answer is never a training structure by construction, so "no training spectra"
-  separates it: ranking only the pool candidates without training spectra by the pool score gives 0.775 with no
-  learning, and simply dropping library rows gives 0.556. In the real test, class-1 answers are training
-  structures, so a ranker that learns this would bury them. A6 is decided only on the mixed class1 + disjoint
-  set (pool checks 2). Real signals seen inside the zero-spectra candidates (answer vs others, means): COCONUT
-  entries 8.8 vs 1.8, annotation level 4.4 vs 2.9, analogue Tanimoto 0.56 vs 0.31, fragments explained 0.64 vs
-  0.46. The first two partly reflect that np-examples are well-known curated natural products; whether the
-  test set shares that bias is unknown until the LB says so.
+- 2026-11-17: A6 trained on disjoint queries alone reached 0.806 (from 0.203). Under disjoint the answer is never
+  a training structure by construction, so "no training spectra" separates it: ranking only the pool candidates
+  without training spectra by the pool score gives 0.775 with no learning. That is also true of a real class-2
+  molecule (its structure is not in train), so the signal is usable only if the ranker can tell a class-1 query
+  from a class-2 one; trained on disjoint alone it cannot. Inside the zero-spectra candidates (answer vs others,
+  means): COCONUT entries 8.8 vs 1.8, annotation level 4.4 vs 2.9, analogue Tanimoto 0.56 vs 0.31, fragments
+  explained 0.64 vs 0.46. The first two partly reflect that np-examples are well-known curated natural products;
+  whether the test set shares that bias is unknown until the LB says so.
+- 2026-11-17: pool checks batch 2 (`pool_checks_2.sh`, MEASURED): mixed set of 250 class1 + 250 disjoint queries
+  (same molecules, both situations), A3 + A4 features. A6 leave-one-fold-out 0.554 -> 0.825, +0.271 (CI +0.234 to
+  +0.308), every fold gains: ADOPT. Split: class1 0.906 -> 0.893 (-0.013), disjoint 0.203 -> 0.757. The 50/50 mix is
+  an assumption; the LB baseline (0.142, library only) suggests the test is mostly class 2, where A6 matters more.
+  A7 leader-safe rank 1 on top of A6: tau 0.8 0.789 (-0.036, CI -0.052 to -0.019), tau 0.9 0.806 (-0.019, CI -0.030
+  to -0.009): do not adopt. A high-cosine library match to a training analogue is often wrong for a class-2
+  molecule (disjoint 0.757 -> 0.683 at tau 0.8), and A6 already keeps class1 at 0.89.
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 
