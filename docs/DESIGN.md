@@ -48,6 +48,7 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
 | 2026-11-16 | library search, max, 10 ppm | enveda-180, 5 folds, class1, 1,000 | 0.0095 | 988 structures have no other-library spectra |
 | 2026-11-16 | library search, max, 10 ppm (kernel v2, `667b2cb`) | public LB | 0.142 | first submission; public notebooks 0.482-0.489, median 0.433 |
 | 2026-11-17 | library search, entropy similarity (A1), max, 10 ppm | np-examples, 5 folds, class1, 250 | 0.9181 | +0.018, CI +0.003 to +0.035; folds 1 (-0.010) and 4 (-0.008) lose: not adopted |
+| 2026-11-17 | library search, max, mass offset +1.5 ppm, 7 ppm window (A2) | same | 0.8982 | -0.002, CI -0.011 to +0.004: not adopted for class 1; re-test on the pool, where the window size matters |
 
 ## 5. Findings
 

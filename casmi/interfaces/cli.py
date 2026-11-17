@@ -24,9 +24,11 @@ from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
 
+import numpy as np
 import polars as pl
 
 from casmi.adapters import coconut, structure_cache
+from casmi.adapters.analogs import AnalogScorer, Representatives
 from casmi.adapters.fragments import FragmentScorer
 from casmi.adapters.library_index import LibraryIndex
 from casmi.adapters.library_search import AGGREGATIONS, SIMILARITIES, LibrarySearchConfig, LibrarySearchGenerator
@@ -83,7 +85,7 @@ def cmd_predict(args: argparse.Namespace) -> int:
         generators.append(
             PoolRetrievalGenerator(pool, PoolRetrievalConfig(ppm=args.ppm, mass_offset_ppm=args.mass_offset))
         )
-        ranker = pool_ranker(args.frag_weight)
+        ranker = pool_ranker(args.frag_weight, args.analog_weight, index, None, args.mass_offset)
     pipeline = IdentifyMolecules(generators=generators, ranker=ranker)
     predictions = pipeline(queries)
     CsvSubmission(args.out, [q.molecule_id for q in queries]).write(predictions)
@@ -173,11 +175,21 @@ def cmd_build_library_index(args: argparse.Namespace) -> int:
     return 0
 
 
-def pool_ranker(frag_weight: float) -> TieredRanker | RankerChain:
-    """Tiered merge, after fragment explanation of pool candidates when ``frag_weight`` > 0."""
+def pool_ranker(
+    frag_weight: float,
+    analog_weight: float = 0.0,
+    index: LibraryIndex | None = None,
+    allowed: np.ndarray | None = None,
+    mass_offset_ppm: float = 0.0,
+) -> RankerChain:
+    """Rescoring of pool candidates (analogues, then fragments, when their weight > 0), then the tiered merge."""
+    rankers: list = []
+    if analog_weight > 0 and index is not None:
+        reps = Representatives.build(index, allowed)
+        rankers.append(AnalogScorer(index, reps, weight=analog_weight, mass_offset_ppm=mass_offset_ppm))
     if frag_weight > 0:
-        return RankerChain([FragmentScorer(weight=frag_weight), TieredRanker()])
-    return TieredRanker()
+        rankers.append(FragmentScorer(weight=frag_weight))
+    return RankerChain([*rankers, TieredRanker()])
 
 
 def load_pool(index: LibraryIndex | None) -> CandidatePool | None:
@@ -197,6 +209,7 @@ def library_evaluation(
     hidden_libs: list[str],
     pool: CandidatePool | None = None,
     frag_weight: float = 0.0,
+    analog_weight: float = 0.0,
 ) -> tuple[Evaluation, set[str]]:
     """Score library search (and pool retrieval, if given) fold by fold, each fold with its own mask.
 
@@ -224,7 +237,7 @@ def library_evaluation(
                     pool, PoolRetrievalConfig(ppm=config.ppm, mass_offset_ppm=config.mass_offset_ppm), hidden
                 )
             )
-            ranker = pool_ranker(frag_weight)
+            ranker = pool_ranker(frag_weight, analog_weight, index, allowed, config.mass_offset_ppm)
         predictions |= IdentifyMolecules(generators, ranker)(queries)
         with_spectra |= {q.molecule_id for q in queries if q.molecule_id in in_library}
     return evaluate(holdout.answers, predictions, RdkitKeyer()), with_spectra
@@ -258,7 +271,7 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
             )
             began = time.time()
             result, with_spectra = library_evaluation(
-                index, holdout, config, args.protocol, hidden_libs, pool, args.frag_weight
+                index, holdout, config, args.protocol, hidden_libs, pool, args.frag_weight, args.analog_weight
             )
             elapsed = time.time() - began
             known = result.subset(with_spectra)
@@ -286,6 +299,7 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
                     "config": asdict(config),
                     "pool": pool is not None,
                     "frag_weight": args.frag_weight,
+                    "analog_weight": args.analog_weight,
                     "max_queries": args.max_queries,
                     "mrr": result.mrr,
                     "recall": result.recall,
@@ -328,6 +342,7 @@ def add_search_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument("--similarity", choices=SIMILARITIES, default=default.similarity)
     p.add_argument("--frag-weight", type=float, default=0.0, help="fragment explanation weight (pool; 0 = off)")
     p.add_argument("--mass-offset", type=float, default=0.0, help="instrument precursor offset (ppm)")
+    p.add_argument("--analog-weight", type=float, default=0.0, help="analogue propagation weight (pool; 0 = off)")
     p.add_argument("--pool", action="store_true", help="add COCONUT + training pool retrieval (tiered merge)")
 
 
@@ -385,6 +400,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--similarity", choices=SIMILARITIES, default="cosine")
     p.add_argument("--frag-weight", type=float, default=0.0, help="fragment explanation weight (pool; 0 = off)")
     p.add_argument("--mass-offset", type=float, default=0.0, help="instrument precursor offset (ppm)")
+    p.add_argument("--analog-weight", type=float, default=0.0, help="analogue propagation weight (pool; 0 = off)")
     p.set_defaults(func=cmd_evaluate)
 
     p = sub.add_parser("compare", help="adoption rule on two saved runs")
