@@ -138,6 +138,14 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   licences (41,908 NC records dropped), 94,124 usable MS2 spectra, 94,117 indexed, 8,398 structures, built in
   1,615 s under heavy load. 995 MassBank structures are not in train (928 with test-adduct spectra). No
   Enveda records; MSBNK-CASMI_2012/2016 are earlier public contests, not this test set.
+- 2026-11-17: A5 CPU fingerprint models trained on Kaggle (`muhakabartay/casmi26-train-fp`, CPU, 20 epochs,
+  MEASURED): six models (fold0-4 excluded, full), 18 MB each; kernel wall time 7,255 s (about 2.0 h,
+  including the key cache and index build), about 38-40 s per epoch on about 99.6k sampled spectra (47 s
+  on 124k for the full model). BCE fell from 0.077 (epoch 1) to 0.060 (epoch 20) on every fold, still
+  falling slowly, so more epochs fit in the 9 h limit if A5 passes. Ranking effect pending (pool checks 5).
+- 2026-11-17: COCONUT metric-key cache build is the bottleneck: 140 ms per structure under the shared
+  machine's load (about 270), 738,793 rows, 6 workers, so about 5 h wall time with no progress output.
+  A rebuild should log progress and could run on a Kaggle CPU kernel (COCONUT is external, not competition data).
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 
