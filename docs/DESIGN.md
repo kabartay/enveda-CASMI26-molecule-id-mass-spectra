@@ -48,6 +48,7 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
 | 2026-11-16 | library search, max, 10 ppm | enveda-180, 5 folds, class1, 1,000 | 0.0095 | 988 structures have no other-library spectra |
 | 2026-11-16 | library search, max, 10 ppm (kernel v2, `667b2cb`) | public LB | 0.142 | first submission; public notebooks 0.482-0.489, median 0.433 |
 | 2026-11-17 | pool + A2 A3 A4 A8 A9 + A6 ranker (kernel v3, `a433ae3`) | public LB | 0.219 | +0.077; check set (mixed) 0.904; public A3 + A4 + GBDT reached 0.266 |
+| 2026-11-17 | same, ranker without the prior features (ablation A, kernel v4, `f56db1a`) | public LB | 0.289 | +0.070 over v3; check set (mixed) 0.806 (-0.098): offline and LB move in opposite directions |
 | 2026-11-17 | library search, entropy similarity (A1), max, 10 ppm | np-examples, 5 folds, class1, 250 | 0.9181 | +0.018, CI +0.003 to +0.035; folds 1 (-0.010) and 4 (-0.008) lose: not adopted |
 | 2026-11-17 | library search, max, mass offset +1.5 ppm, 7 ppm window (A2) | same | 0.8982 | -0.002, CI -0.011 to +0.004: not adopted for class 1; re-test on the pool, where the window size matters |
 
@@ -223,6 +224,12 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   0.9043 (CI -0.004 to +0.004); fp_ll features take 1.8% of the split gain (score and score_gap 57%). Without the
   prior features: 0.8064 -> 0.8064 (CI -0.011 to +0.010). Neutral offline both ways; models saved as ranker-fp and
   ranker-noprior-fp. Which one goes to the LB as kernel v5 follows ablation A's LB result.
+- 2026-11-17: LB ablation A, MEASURED: kernel v4 (`f56db1a`, ranker-noprior; `predict` 3,467 s, about 98 min in
+  all) scores public LB 0.289, against 0.219 for v3 with the prior features. The check set lost 0.098 and the LB
+  gained 0.070: the prior features (popularity, COCONUT entries, annotation level and types, PubChemLite flag,
+  pipeline score) fit np-examples' bias and hurt on the hidden test. The mixed check therefore ranks these two
+  pipelines the wrong way round; any decision it made on prior features is suspect until step 6. Ablation B goes
+  out as kernel v5 on ranker-noprior-fp (the better base).
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 

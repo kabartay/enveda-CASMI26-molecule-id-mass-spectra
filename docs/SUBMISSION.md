@@ -11,7 +11,7 @@ approval first (5 submissions a day, 2 final picks).
 | Competition data | `train.parquet`, `test.parquet` (mounted by Kaggle) | competition only |
 | `casmi-code` | the `casmi` package at a committed sha | private dataset |
 | `casmi-wheels` | `rdkit==2026.3.3` wheels for CPython 3.11 to 3.13 and `polars==2.1.0` (abi3), Linux x86_64 | private dataset |
-| `casmi-extra` | `coconut.parquet` (COCONUT metric-key cache, CC0), `pubchemlite.parquet` (slim PubChemLite, CC BY 4.0), `external_index/` (MassBank CC0/BY/BY-SA records), `ranker-all/` (LightGBM ranker trained on competition data) | private dataset; never public (the ranker derives from competition data) |
+| `casmi-extra` | `coconut.parquet` (COCONUT metric-key cache, CC0), `pubchemlite.parquet` (slim PubChemLite, CC BY 4.0), `external_index/` (MassBank CC0/BY/BY-SA records), `ranker-*/` (LightGBM rankers trained on competition data), `fp_models/full.npz` (A5 model, likewise) | private dataset; never public (the ranker derives from competition data) |
 
 The Kaggle image runs Python 3.13 (found 2026-11-16, when the first dry run failed on a missing cp313
 wheel). The notebook prints the Python version and imports every dependency before the long build, so a

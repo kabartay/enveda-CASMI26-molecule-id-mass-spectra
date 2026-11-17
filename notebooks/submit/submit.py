@@ -20,8 +20,8 @@ import sys
 import time
 
 INPUT = "/kaggle/input"
-RANKER = "ranker-noprior"  # a directory of casmi-extra: ranker-all, ranker-noprior, ranker-fp (docs/DESIGN.md)
-FP_MODEL = None  # "fp_models/full.npz" adds the A5 fp_ll feature (weight 0) for a ranker trained with it
+RANKER = "ranker-noprior-fp"  # a casmi-extra directory: ranker-all, ranker-noprior, ranker-fp, ranker-noprior-fp
+FP_MODEL = "fp_models/full.npz"  # A5 fp_ll feature (weight 0), for a ranker trained with it; None otherwise
 
 
 def find(pattern: str) -> str:
