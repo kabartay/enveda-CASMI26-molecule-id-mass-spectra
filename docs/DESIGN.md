@@ -194,6 +194,16 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   (A2 on library search was -0.002 on class1). Evaluation dumps now carry each candidate's SMILES, so
   `scripts/experiments/ranker_then_network.py` can run A10 after A6 offline. `predict` warned "library index
   missing" whenever `--external` was off; fixed.
+- 2026-11-17: combined pipeline (`pool_checks_6.sh`, MEASURED): pool (7 ppm at +1.5 ppm) + A3 + A4 + A8 (popularity
+  0.1) + A9, library search at 10 ppm. Before A6: class1 0.9003 -> 0.9063 (+0.006, only fold 3 moves), disjoint
+  0.2033 -> 0.2361 (+0.033, CI +0.021 to +0.046, every fold gains). A6 on the mixed set 0.5712 -> 0.9043; against the
+  earlier A6 (A3 + A4 features only, 0.8249) +0.079 (CI +0.056 to +0.104), every fold gains: ADOPT. Split: class1
+  0.912, disjoint 0.897. A10 after A6: 0.9043 -> 0.8943 (-0.010, CI -0.017 to -0.003): do not adopt; A10 helped the
+  hand-weighted ranking (+0.016) but not the learned one, so it is dropped from the pipeline. Ranker trained on
+  every fold saved to data/cache/ranker-all (derived from competition data: private). The disjoint 0.897 is far
+  above anything the public LB has shown (best public 0.46-0.49) and rests on np-examples being well-known,
+  well-annotated COCONUT natural products (popularity, COCONUT entries, "not in train"); expect the LB to be much
+  lower. The LB is the test of how much transfers.
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 
