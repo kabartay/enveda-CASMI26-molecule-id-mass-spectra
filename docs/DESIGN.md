@@ -218,6 +218,11 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   annotation level, annotation types and the PubChemLite flag scores 0.806 on the mixed check (class1 0.871,
   disjoint 0.742), against 0.904 with them (-0.098, every fold loses). Expected: those features carry the
   np-examples bias. Submitted as kernel v4 to see whether the LB moves the other way.
+- 2026-11-17: LB ablation B, offline (`lb_ablation_fp.sh`, MEASURED): A5 `fp_ll` as a ranker feature only (weight 0;
+  candidate scores and pre-ranker MRR unchanged, class1 0.906, disjoint 0.236). With every other feature: 0.9043 ->
+  0.9043 (CI -0.004 to +0.004); fp_ll features take 1.8% of the split gain (score and score_gap 57%). Without the
+  prior features: 0.8064 -> 0.8064 (CI -0.011 to +0.010). Neutral offline both ways; models saved as ranker-fp and
+  ranker-noprior-fp. Which one goes to the LB as kernel v5 follows ablation A's LB result.
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 
