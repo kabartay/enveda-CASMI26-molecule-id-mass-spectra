@@ -134,6 +134,11 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   and both fail the every-fold condition on one or two folds of 50 molecules. Decide both again on a
   larger class-1 query set (step 6) before adopting.
 
+- 2026-11-17: external MassBank 2026.11 index (A9, MEASURED): 102,635 records with CC0 / CC BY / CC BY-SA
+  licences (41,908 NC records dropped), 94,124 usable MS2 spectra, 94,117 indexed, 8,398 structures, built in
+  1,615 s under heavy load. 995 MassBank structures are not in train (928 with test-adduct spectra). No
+  Enveda records; MSBNK-CASMI_2012/2016 are earlier public contests, not this test set.
+
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 
 Read as text, re-implemented in this codebase, adopted only through the adoption rule. Numbers are the
