@@ -27,7 +27,15 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from casmi.adapters import coconut, external_library, learned_ranker, network, pubchemlite, structure_cache
+from casmi.adapters import (
+    coconut,
+    external_library,
+    fingerprint_model,
+    learned_ranker,
+    network,
+    pubchemlite,
+    structure_cache,
+)
 from casmi.adapters.analogs import AnalogScorer, Representatives
 from casmi.adapters.fragments import FragmentScorer
 from casmi.adapters.library_index import LibraryIndex
@@ -108,7 +116,15 @@ def cmd_predict(args: argparse.Namespace) -> int:
             )
         )
         ranker = pool_ranker(
-            args.frag_weight, args.analog_weight, index, None, args.mass_offset, args.ranker, args.leader_tau
+            args.frag_weight,
+            args.analog_weight,
+            index,
+            None,
+            args.mass_offset,
+            args.ranker,
+            args.leader_tau,
+            fp_model=fingerprint_model.FingerprintMLP.load(args.fp_model) if args.fp_model else None,
+            fp_weight=args.fp_weight,
         )
     pipeline = IdentifyMolecules(generators=generators, ranker=ranker)
     if args.network_lam > 0:
@@ -213,12 +229,16 @@ def pool_ranker(
     mass_offset_ppm: float = 0.0,
     learned: Path | None = None,
     leader_tau: float | None = None,
+    fp_model: fingerprint_model.FingerprintMLP | None = None,
+    fp_weight: float = 0.0,
 ) -> RankerChain:
     """Rescoring of pool candidates (analogues, then fragments, when their weight > 0), then the tiered merge."""
     rankers: list = []
     if analog_weight > 0 and index is not None:
         reps = Representatives.build(index, allowed)
         rankers.append(AnalogScorer(index, reps, weight=analog_weight, mass_offset_ppm=mass_offset_ppm))
+    if fp_model is not None and fp_weight > 0:
+        rankers.append(fingerprint_model.FingerprintScorer(fp_model, weight=fp_weight))
     if frag_weight > 0:
         rankers.append(FragmentScorer(weight=frag_weight))
     rankers.append(TieredRanker())
@@ -275,6 +295,8 @@ def library_evaluation(
     popularity_weight: float = 0.0,
     external: LibraryIndex | None = None,
     network_lam: float = 0.0,
+    fp_models: Path | None = None,
+    fp_weight: float = 0.0,
 ) -> tuple[Evaluation, set[str]]:
     """Score library search (and pool retrieval, if given) fold by fold, each fold with its own mask.
 
@@ -314,7 +336,20 @@ def library_evaluation(
                     hidden,
                 )
             )
-            ranker = pool_ranker(frag_weight, analog_weight, index, allowed, config.mass_offset_ppm)
+            fp_model = (
+                fingerprint_model.FingerprintMLP.load(fp_models / f"fold{fold}.npz")
+                if fp_models and fp_weight > 0
+                else None
+            )
+            ranker = pool_ranker(
+                frag_weight,
+                analog_weight,
+                index,
+                allowed,
+                config.mass_offset_ppm,
+                fp_model=fp_model,
+                fp_weight=fp_weight,
+            )
         if network_lam > 0:
             pipeline = IdentifyMolecules(generators, ranker)
             lists |= {q.molecule_id: pipeline.candidates_for(q) for q in queries}
@@ -377,6 +412,8 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
                 args.popularity_weight,
                 load_external() if args.external else None,
                 args.network_lam,
+                args.fp_models,
+                args.fp_weight,
             )
             elapsed = time.time() - began
             if dump is not None:
@@ -414,6 +451,8 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
                     "popularity_weight": args.popularity_weight,
                     "external": args.external,
                     "network_lam": args.network_lam,
+                    "fp_models": str(args.fp_models) if args.fp_models else None,
+                    "fp_weight": args.fp_weight,
                     "max_queries": args.max_queries,
                     "mrr": result.mrr,
                     "recall": result.recall,
@@ -444,6 +483,29 @@ def cmd_compare(args: argparse.Namespace) -> int:
         f"(95% CI {g.ci_low:+.4f} to {g.ci_high:+.4f}, n={g.n}); per fold {folds}; "
         f"{'ADOPT' if decision.adopt else 'do not adopt'}"
     )
+    return 0
+
+
+def cmd_train_fingerprint(args: argparse.Namespace) -> int:
+    """Train fingerprint models: one per excluded fold (for validation) and ``full`` (for predict)."""
+    start = time.time()
+    index = LibraryIndex.load(cache_dir() / LIBRARY_INDEX)
+    data = fingerprint_model.training_data(index)
+    del index
+    print(
+        f"{data.x.shape[0]} training spectra, {len(data.keys)} structures, {data.x.nnz} nonzeros "
+        f"in {time.time() - start:.0f} s; peak RSS {peak_rss_gb():.1f} GB",
+        flush=True,
+    )
+    args.out.mkdir(parents=True, exist_ok=True)
+    config = fingerprint_model.TrainConfig(epochs=args.epochs)
+    for name in args.models:
+        began = time.time()
+        exclude = None if name == "full" else int(name)
+        model = fingerprint_model.train(data, exclude, config, log=lambda line: print(line, flush=True))
+        model.save(args.out / ("full.npz" if exclude is None else f"fold{exclude}.npz"))
+        print(f"model {name}: {time.time() - began:.0f} s", flush=True)
+    print(f"total {time.time() - start:.0f} s, peak RSS {peak_rss_gb():.1f} GB")
     return 0
 
 
@@ -502,6 +564,8 @@ def add_search_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument("--popularity-weight", type=float, default=0.0, help="PubChemLite popularity prior weight (A8)")
     p.add_argument("--external", action="store_true", help="also search the external library index (A9)")
     p.add_argument("--network-lam", type=float, default=0.0, help="in-batch molecular network weight (A10; 0 = off)")
+    p.add_argument("--fp-model", type=Path, help="fingerprint model .npz (A5)")
+    p.add_argument("--fp-weight", type=float, default=0.0, help="fingerprint model weight (A5; 0 = off)")
     p.add_argument("--pool", action="store_true", help="add COCONUT + training pool retrieval (tiered merge)")
     p.add_argument("--ranker", type=Path, help="LightGBM models from train-ranker --save (with --pool)")
     p.add_argument("--leader-tau", type=float, help="pin a library match with cosine >= this at rank 1 (with --pool)")
@@ -573,6 +637,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--popularity-weight", type=float, default=0.0, help="PubChemLite popularity prior weight (A8)")
     p.add_argument("--external", action="store_true", help="also search the external library index (A9)")
     p.add_argument("--network-lam", type=float, default=0.0, help="in-batch molecular network weight (A10; 0 = off)")
+    p.add_argument("--fp-models", type=Path, help="directory of fold{F}.npz fingerprint models (A5)")
+    p.add_argument("--fp-weight", type=float, default=0.0, help="fingerprint model weight (A5; 0 = off)")
     p.set_defaults(func=cmd_evaluate)
 
     p = sub.add_parser("train-ranker", help="leave-one-fold-out LightGBM ranker on a feature dump")
@@ -583,6 +649,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--seeds", type=int, default=4)
     p.add_argument("--leader-tau", type=float, help="also score the leader-safe rule (A7) at this cosine")
     p.set_defaults(func=cmd_train_ranker)
+
+    p = sub.add_parser("train-fingerprint", help="train the spectrum-to-fingerprint MLP (A5) on the library index")
+    p.add_argument("--out", type=Path, required=True, help="directory for fold{F}.npz and full.npz")
+    p.add_argument("--models", nargs="+", default=["0", "1", "2", "3", "4", "full"], help="folds to exclude, or full")
+    p.add_argument("--epochs", type=int, default=fingerprint_model.TrainConfig().epochs)
+    p.set_defaults(func=cmd_train_fingerprint)
 
     p = sub.add_parser("compare", help="adoption rule on two saved runs")
     p.add_argument("current")
