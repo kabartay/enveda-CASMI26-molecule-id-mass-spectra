@@ -251,6 +251,15 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   ranker-noprior, trained without `score` and without fp_ll, still puts 7.7% of its gain on `fp_ll_rank`; so v4
   was not fully free of the prior. Training and prediction order candidates the same way, so it is consistent, not
   a bug in v4's output; it is a back door that ablations must close (ties should share a rank).
+- 2026-11-19: LB ablation C offline (`lb_ablation_c.sh`, MEASURED, mixed check; class1 / disjoint). The owner chose
+  the LB as the class-2 judge (step 6 outcome), so these offline losses are expected and are not the decision:
+  noprior (v4) 0.806 (0.871 / 0.742); with shared rank ties 0.737 (0.885 / 0.590), so 0.15 of v4's disjoint score
+  came through the tie back door; also without COCONUT membership and NP-likeness 0.695 (0.872 / 0.518); and with
+  the pool prior reduced to training spectra and mass error (`--prior np_likeness=0 annotation=0 entries=0`,
+  popularity 0) 0.654 (0.890 / 0.418). Class 1 holds or improves (0.871 -> 0.890). But the fame-free prior keeps
+  the answer among the pool's top 100 for only 201 of 250 disjoint queries (249 before): within the window it
+  orders zero-spectra candidates by mass error, which is noise, so it drops answers of any kind. Next: keep 300
+  pool candidates (`--pool-max`) and let analogues and fragments choose the ranker's 200.
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 

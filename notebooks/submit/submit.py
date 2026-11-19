@@ -20,8 +20,11 @@ import sys
 import time
 
 INPUT = "/kaggle/input"
-RANKER = "ranker-noprior-fp"  # a casmi-extra directory: ranker-all, ranker-noprior, ranker-fp, ranker-noprior-fp
-FP_MODEL = "fp_models/full.npz"  # A5 fp_ll feature (weight 0), for a ranker trained with it; None otherwise
+RANKER = "ranker-c300"  # a casmi-extra directory: ranker-all, ranker-noprior(-fp), ranker-c300
+FP_MODEL = None  # A5 fp_ll feature (weight 0), for a ranker trained with it; None otherwise
+# Pool prior and list length the ranker was trained with: v3-v5 used ["--popularity-weight", "0.1"] (100 kept).
+POOL_PRIOR = ["--popularity-weight", "0", "--prior", "np_likeness=0", "--prior", "annotation=0",
+              "--prior", "entries=0", "--pool-max", "300"]  # fmt: skip
 
 
 def find(pattern: str) -> str:
@@ -78,13 +81,13 @@ ENV = dict(
 PIPELINE = [
     "--pool", "--pool-ppm", "7", "--pool-offset", "1.5",
     "--analog-weight", "1", "--frag-weight", "1",
-    "--pubchemlite", "--popularity-weight", "0.1",
+    "--pubchemlite", *POOL_PRIOR,
     "--external",
     "--ranker", os.path.join(extra, RANKER),
 ]  # fmt: skip
 if FP_MODEL:
     PIPELINE += ["--fp-model", os.path.join(extra, FP_MODEL), "--fp-weight", "0"]
-print(f"ranker {RANKER}, fingerprint model {FP_MODEL}", flush=True)
+print(f"ranker {RANKER}, fingerprint model {FP_MODEL}, pool {' '.join(POOL_PRIOR)}", flush=True)
 run("build-key-cache", "--workers", str(os.cpu_count() or 4))
 run("build-library-index")
 run("predict", *PIPELINE, "--out", "/kaggle/working/submission.csv")
