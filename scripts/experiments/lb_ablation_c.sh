@@ -26,5 +26,14 @@ STUDIED="--drop-feature pool_in_coconut --drop-feature pool_np_likeness"
   $py -m casmi train-ranker --dump runs/dump-mix-p0.parquet --run runs/mix-p0.json --name mix-p0-c \
     $NOPRIOR $STUDIED --save data/cache/ranker-c
   $py -m casmi compare runs/mix-all-noprior2-min.json runs/mix-p0-c.json
+  echo "== $(date '+%F %T') same with 300 pool candidates (without fame, the prior's top 100 lost 48 of 250 answers)"
+  $py -m casmi evaluate $F $BASE $P0 --pool-max 300 --name c1-p0-300 --dump-features runs/dump-c1-p0-300.parquet
+  $py -m casmi evaluate $F --protocol disjoint $BASE $P0 --pool-max 300 --name d-p0-300 \
+    --dump-features runs/dump-d-p0-300.parquet
+  $py scripts/experiments/merge_dumps.py mix-p0-300 c1:runs/c1-p0-300.json:runs/dump-c1-p0-300.parquet \
+    d:runs/d-p0-300.json:runs/dump-d-p0-300.parquet
+  $py -m casmi train-ranker --dump runs/dump-mix-p0-300.parquet --run runs/mix-p0-300.json --name mix-p0-300-c \
+    $NOPRIOR $STUDIED --save data/cache/ranker-c300
+  $py -m casmi compare runs/mix-p0-c.json runs/mix-p0-300-c.json
   echo "== $(date '+%F %T') done"
 } >> "$log" 2>&1

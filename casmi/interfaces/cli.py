@@ -112,6 +112,7 @@ def cmd_predict(args: argparse.Namespace) -> int:
                     ppm=pool_ppm(args),
                     mass_offset_ppm=pool_offset(args),
                     weights=prior_weights(args),
+                    max_candidates=args.pool_max,
                 ),
             )
         )
@@ -329,6 +330,7 @@ def library_evaluation(
     pool_ppm: float | None = None,
     pool_offset: float | None = None,
     prior: PriorWeights | None = None,
+    pool_max: int = PoolRetrievalConfig().max_candidates,
 ) -> tuple[Evaluation, set[str]]:
     """Score library search (and pool retrieval, if given) fold by fold, each fold with its own mask.
 
@@ -337,7 +339,8 @@ def library_evaluation(
     With ``dump``, every merged candidate (up to ``DUMP_RANK`` per molecule) is appended to it as a row
     of features, fold, rank and label (key equals the answer), for training a ranker.
     ``pool_ppm`` and ``pool_offset`` set the pool window apart from library search (default: the same).
-    ``prior`` replaces the pool's prior weights (default: the defaults with ``popularity_weight``).
+    ``prior`` replaces the pool's prior weights (default: the defaults with ``popularity_weight``);
+    ``pool_max`` is how many pool candidates, best prior first, go on to rescoring.
 
     Returns:
         The evaluation over all molecules and the molecules whose structure keeps library spectra.
@@ -368,6 +371,7 @@ def library_evaluation(
                         ppm=pool_ppm,
                         mass_offset_ppm=pool_offset,
                         weights=prior if prior is not None else PriorWeights(popularity=popularity_weight),
+                        max_candidates=pool_max,
                     ),
                     hidden,
                 )
@@ -450,6 +454,7 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
                 args.pool_ppm,
                 args.pool_offset,
                 prior_weights(args),
+                args.pool_max,
             )
             elapsed = time.time() - began
             if dump is not None:
@@ -486,6 +491,7 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
                     "pubchemlite": args.pubchemlite,
                     "popularity_weight": args.popularity_weight,
                     "prior": asdict(prior_weights(args)),
+                    "pool_max": args.pool_max,
                     "external": args.external,
                     "network_lam": args.network_lam,
                     "fp_models": str(args.fp_models) if args.fp_models else None,
@@ -629,6 +635,12 @@ def add_search_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument("--fp-weight", type=float, default=0.0, help="fingerprint model weight (A5; 0 = off)")
     p.add_argument("--pool", action="store_true", help="add COCONUT + training pool retrieval (tiered merge)")
     p.add_argument("--pool-ppm", type=float, help="pool window (ppm; default: --ppm)")
+    p.add_argument(
+        "--pool-max",
+        type=int,
+        default=PoolRetrievalConfig().max_candidates,
+        help="pool candidates kept, best prior first, before rescoring",
+    )
     p.add_argument("--pool-offset", type=float, help="pool precursor offset (ppm; default: --mass-offset)")
     p.add_argument("--ranker", type=Path, help="LightGBM models from train-ranker --save (with --pool)")
     p.add_argument("--leader-tau", type=float, help="pin a library match with cosine >= this at rank 1 (with --pool)")
@@ -692,6 +704,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--floor", type=float, default=LibrarySearchConfig().cosine_floor, help="cosine floor")
     p.add_argument("--pool", action="store_true", help="add COCONUT + training pool retrieval (tiered merge)")
     p.add_argument("--pool-ppm", type=float, help="pool window (ppm; default: --ppm)")
+    p.add_argument(
+        "--pool-max",
+        type=int,
+        default=PoolRetrievalConfig().max_candidates,
+        help="pool candidates kept, best prior first, before rescoring",
+    )
     p.add_argument("--pool-offset", type=float, help="pool precursor offset (ppm; default: --mass-offset)")
     p.add_argument("--similarity", choices=SIMILARITIES, default="cosine")
     p.add_argument("--dump-features", help="write every merged candidate's features and label to this parquet")
