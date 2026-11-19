@@ -15,7 +15,12 @@ a fingerprint model. Offline decisions need a check that tracks the LB.
   PubChemLite flag (`ranker-noprior`).
 - LB ablation B: the adopted ranker plus the A5 `fp_ll` feature (`ranker-fp`).
 - An LB-calibrated check set (step 6): queries and weights chosen so offline MRR orders the submitted pipelines
-  as the LB does.
+  as the LB does. Outcome 2026-11-18: no subset of np-examples does (its answers are all studied compounds), so the
+  LB judges class-2 changes and the offline check judges class-1 changes only.
+- Rank features give ties one rank, closing a back door through which the score order (prior included) reached
+  rankers trained without `score`; the rule is saved with each ranker.
+- `--prior NAME=WEIGHT` overrides pool prior weights. LB ablation C: shared ties, the ranker also without
+  COCONUT membership and NP-likeness, and the pool prior without NP-likeness, annotation, entries and popularity.
 
 ## Non-goals
 
