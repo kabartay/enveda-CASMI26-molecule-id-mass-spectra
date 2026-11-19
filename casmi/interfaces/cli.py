@@ -111,7 +111,7 @@ def cmd_predict(args: argparse.Namespace) -> int:
                 PoolRetrievalConfig(
                     ppm=pool_ppm(args),
                     mass_offset_ppm=pool_offset(args),
-                    weights=PriorWeights(popularity=args.popularity_weight),
+                    weights=prior_weights(args),
                 ),
             )
         )
@@ -204,6 +204,18 @@ def pool_offset(args: argparse.Namespace) -> float:
     return args.mass_offset if args.pool_offset is None else args.pool_offset
 
 
+def prior_weights(args: argparse.Namespace) -> PriorWeights:
+    """Pool prior weights: the defaults, ``--popularity-weight``, then each ``--prior NAME=WEIGHT`` override."""
+    values = {"popularity": args.popularity_weight}
+    fields = set(PriorWeights.__dataclass_fields__)
+    for item in args.prior or []:
+        name, sep, value = item.partition("=")
+        if not sep or name not in fields:
+            raise SystemExit(f"--prior expects NAME=WEIGHT with NAME in {sorted(fields)}, got {item!r}")
+        values[name] = float(value)
+    return PriorWeights(**values)
+
+
 def search_config(args: argparse.Namespace) -> LibrarySearchConfig:
     """Library-search settings from the command line."""
     return LibrarySearchConfig(
@@ -253,7 +265,11 @@ def pool_ranker(
         rankers.append(FragmentScorer(weight=frag_weight))
     rankers.append(TieredRanker())
     if learned is not None:
-        rankers.append(learned_ranker.LearnedRanker(learned_ranker.load(learned), max_candidates=DUMP_RANK))
+        rankers.append(
+            learned_ranker.LearnedRanker(
+                learned_ranker.load(learned), max_candidates=DUMP_RANK, ties=learned_ranker.load_ties(learned)
+            )
+        )
     if leader_tau is not None:
         rankers.append(LeaderSafeRanker(leader_tau))
     return RankerChain(rankers)
@@ -312,6 +328,7 @@ def library_evaluation(
     fp_weight: float = 0.0,
     pool_ppm: float | None = None,
     pool_offset: float | None = None,
+    prior: PriorWeights | None = None,
 ) -> tuple[Evaluation, set[str]]:
     """Score library search (and pool retrieval, if given) fold by fold, each fold with its own mask.
 
@@ -320,6 +337,7 @@ def library_evaluation(
     With ``dump``, every merged candidate (up to ``DUMP_RANK`` per molecule) is appended to it as a row
     of features, fold, rank and label (key equals the answer), for training a ranker.
     ``pool_ppm`` and ``pool_offset`` set the pool window apart from library search (default: the same).
+    ``prior`` replaces the pool's prior weights (default: the defaults with ``popularity_weight``).
 
     Returns:
         The evaluation over all molecules and the molecules whose structure keeps library spectra.
@@ -349,7 +367,7 @@ def library_evaluation(
                     PoolRetrievalConfig(
                         ppm=pool_ppm,
                         mass_offset_ppm=pool_offset,
-                        weights=PriorWeights(popularity=popularity_weight),
+                        weights=prior if prior is not None else PriorWeights(popularity=popularity_weight),
                     ),
                     hidden,
                 )
@@ -431,6 +449,7 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
                 args.fp_weight,
                 args.pool_ppm,
                 args.pool_offset,
+                prior_weights(args),
             )
             elapsed = time.time() - began
             if dump is not None:
@@ -466,6 +485,7 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
                     "analog_weight": args.analog_weight,
                     "pubchemlite": args.pubchemlite,
                     "popularity_weight": args.popularity_weight,
+                    "prior": asdict(prior_weights(args)),
                     "external": args.external,
                     "network_lam": args.network_lam,
                     "fp_models": str(args.fp_models) if args.fp_models else None,
@@ -539,7 +559,7 @@ def cmd_train_ranker(args: argparse.Namespace) -> int:
     run = json.loads(Path(args.run).read_text())
     start = time.time()
     drop = args.drop_feature or []
-    scored = learned_ranker.cross_fold(rows, seeds=range(args.seeds), drop=drop)
+    scored = learned_ranker.cross_fold(rows, seeds=range(args.seeds), drop=drop, ties=args.rank_ties)
     rr = {m: 0.0 for m in run["rr"]} | learned_ranker.reciprocal_ranks(scored, "learned")
     mrr = float(np.mean(list(rr.values())))
     print(
@@ -550,7 +570,16 @@ def cmd_train_ranker(args: argparse.Namespace) -> int:
         out = Path("runs") / f"{args.name}.json"
         out.write_text(
             json.dumps(
-                {**run, "ranker": "lightgbm", "dump": str(args.dump), "dropped": drop, "mrr": mrr, "rr": rr}, indent=1
+                {
+                    **run,
+                    "ranker": "lightgbm",
+                    "dump": str(args.dump),
+                    "dropped": drop,
+                    "ties": args.rank_ties,
+                    "mrr": mrr,
+                    "rr": rr,
+                },
+                indent=1,
             )
         )
         print(f"wrote {out}")
@@ -566,7 +595,11 @@ def cmd_train_ranker(args: argparse.Namespace) -> int:
             print(f"wrote {out}")
     if args.save:
         learned_ranker.save(
-            learned_ranker.train(learned_ranker.with_relative_features(rows), range(args.seeds), drop=drop), args.save
+            learned_ranker.train(
+                learned_ranker.with_relative_features(rows, args.rank_ties), range(args.seeds), drop=drop
+            ),
+            args.save,
+            ties=args.rank_ties,
         )
         print(f"saved models to {args.save}")
     return 0
@@ -584,6 +617,12 @@ def add_search_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument("--analog-weight", type=float, default=0.0, help="analogue propagation weight (pool; 0 = off)")
     p.add_argument("--pubchemlite", action="store_true", help="add PubChemLite candidates and popularity (pool)")
     p.add_argument("--popularity-weight", type=float, default=0.0, help="PubChemLite popularity prior weight (A8)")
+    p.add_argument(
+        "--prior",
+        action="append",
+        metavar="NAME=WEIGHT",
+        help="override one pool prior weight (PriorWeights field, e.g. annotation=0); repeatable",
+    )
     p.add_argument("--external", action="store_true", help="also search the external library index (A9)")
     p.add_argument("--network-lam", type=float, default=0.0, help="in-batch molecular network weight (A10; 0 = off)")
     p.add_argument("--fp-model", type=Path, help="fingerprint model .npz (A5)")
@@ -661,6 +700,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--analog-weight", type=float, default=0.0, help="analogue propagation weight (pool; 0 = off)")
     p.add_argument("--pubchemlite", action="store_true", help="add PubChemLite candidates and popularity (pool)")
     p.add_argument("--popularity-weight", type=float, default=0.0, help="PubChemLite popularity prior weight (A8)")
+    p.add_argument(
+        "--prior",
+        action="append",
+        metavar="NAME=WEIGHT",
+        help="override one pool prior weight (PriorWeights field, e.g. annotation=0); repeatable",
+    )
     p.add_argument("--external", action="store_true", help="also search the external library index (A9)")
     p.add_argument("--network-lam", type=float, default=0.0, help="in-batch molecular network weight (A10; 0 = off)")
     p.add_argument("--fp-models", type=Path, help="directory of fold{F}.npz fingerprint models (A5)")
@@ -675,6 +720,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--drop-feature", action="append", help="leave this base feature out (repeatable; ablations)")
     p.add_argument("--seeds", type=int, default=4)
     p.add_argument("--leader-tau", type=float, help="also score the leader-safe rule (A7) at this cosine")
+    p.add_argument(
+        "--rank-ties",
+        choices=list(learned_ranker.TIES),
+        default="min",
+        help="rank features: min gives ties one rank; ordinal (rankers before 2026-11-19) breaks them by score order",
+    )
     p.set_defaults(func=cmd_train_ranker)
 
     p = sub.add_parser("train-fingerprint", help="train the spectrum-to-fingerprint MLP (A5) on the library index")

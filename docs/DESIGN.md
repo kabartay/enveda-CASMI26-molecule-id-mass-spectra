@@ -235,6 +235,22 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   `predict` 3,129 s, about 89 min in all) scores public LB 0.290, against 0.289 for v4. Neutral on the LB as
   offline: A5 as a ranker input adds nothing measurable here; the public fingerprint gains (+0.03 to +0.07) come
   from fingerprint-ranked candidates, not from a feature on our candidate lists. Best submission so far: v5.
+- 2026-11-18: LB calibration, first look (step 6, MEASURED on `dump-mix-all`). Mixture arithmetic: library search
+  alone (v2, 0.142) at class1 MRR 0.90 puts about 16% of the test in class 1; the rest of each LB score then implies
+  class-2 MRR about 0.09 for v3 and 0.18 for v4 (if no class 3), a ratio noprior / all of about 2. The np-examples
+  disjoint split gives 0.897 / 0.742, a ratio of 0.83. Splitting the 250 disjoint queries into thirds by the answer's
+  popularity, COCONUT entries, annotation level or their mean never reverses it: the ratio stays 0.72-0.92 (least
+  famous third by the mean: all 0.785, noprior 0.691). So no subset or weighting of np-examples reproduces the LB.
+  Reason: every np-examples structure has public spectra (it is a studied compound), and among the pool's
+  zero-spectra candidates that shows (answer vs others: in COCONUT 0.996 vs 0.555, in PubChemLite 0.92 vs 0.27,
+  popularity 13.9 vs 0.96, NP-likeness 1.42 vs 0.89). A class-2 test answer has, by definition, no public spectra,
+  so it lacks exactly these marks. A class-2 check needs answers that are not studied compounds.
+- 2026-11-18: leak in the ranker's relative features (MEASURED): `_rank` uses ordinal ranking, so ties are broken by
+  row order, which is the pipeline's score order. A feature that is constant in a list (fp_ll when no fingerprint
+  model ran; library_cosine 0 for pool candidates) therefore passes the score rank, prior included, to the model.
+  ranker-noprior, trained without `score` and without fp_ll, still puts 7.7% of its gain on `fp_ll_rank`; so v4
+  was not fully free of the prior. Training and prediction order candidates the same way, so it is consistent, not
+  a bug in v4's output; it is a back door that ablations must close (ties should share a rank).
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 

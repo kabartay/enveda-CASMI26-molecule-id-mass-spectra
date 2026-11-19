@@ -71,19 +71,23 @@ PARAMS = {
     "verbose": -1,
 }
 
+TIES = ("min", "ordinal")
+"""How ``_rank`` features treat equal values. ``min`` (the default) gives ties one rank. ``ordinal`` (every ranker
+saved before 2026-11-19) breaks them by row order, which is the pipeline's score order, so a feature constant in a
+list passed the score rank, prior included, to the model."""
 
-def with_relative_features(rows: pl.DataFrame) -> pl.DataFrame:
-    """Add missing base features as 0, then per-molecule gaps, ranks and the list size."""
+
+def with_relative_features(rows: pl.DataFrame, ties: str = "min") -> pl.DataFrame:
+    """Add missing base features as 0, then per-molecule gaps, ranks (``ties`` as in ``TIES``) and the list size."""
+    if ties not in TIES:
+        raise ValueError(f"ties must be one of {TIES}, not {ties!r}")
     for name in BASE_FEATURES:
         if name not in rows.columns:
             rows = rows.with_columns(pl.lit(0.0).alias(name))
     rows = rows.with_columns([pl.col(n).cast(pl.Float64).fill_null(0.0) for n in BASE_FEATURES])
     rows = rows.with_columns(
         *[(pl.col(n) - pl.col(n).max().over("molecule")).alias(f"{n}_gap") for n in RELATIVE],
-        *[
-            pl.col(n).rank("ordinal", descending=True).over("molecule").cast(pl.Float64).alias(f"{n}_rank")
-            for n in RELATIVE
-        ],
+        *[pl.col(n).rank(ties, descending=True).over("molecule").cast(pl.Float64).alias(f"{n}_rank") for n in RELATIVE],
         pl.len().over("molecule").cast(pl.Float64).log1p().alias("log_n_candidates"),
         (pl.col("source") == "library").cast(pl.Float64).alias("from_library"),
     )
@@ -163,9 +167,11 @@ def leader_safe(rows: pl.DataFrame, score: str, tau: float) -> pl.DataFrame:
     )
 
 
-def cross_fold(rows: pl.DataFrame, seeds: Sequence[int] = (0, 1, 2, 3), drop: Collection[str] = ()) -> pl.DataFrame:
-    """Leave-one-fold-out predictions in column ``learned``; ``drop`` as in ``train``."""
-    rows = with_relative_features(rows)
+def cross_fold(
+    rows: pl.DataFrame, seeds: Sequence[int] = (0, 1, 2, 3), drop: Collection[str] = (), ties: str = "min"
+) -> pl.DataFrame:
+    """Leave-one-fold-out predictions in column ``learned``; ``drop`` as in ``train``, ``ties`` as in ``TIES``."""
+    rows = with_relative_features(rows, ties)
     parts = []
     for fold in sorted(rows["fold"].unique().to_list()):
         test = rows.filter(pl.col("fold") == fold)
@@ -174,13 +180,23 @@ def cross_fold(rows: pl.DataFrame, seeds: Sequence[int] = (0, 1, 2, 3), drop: Co
     return pl.concat(parts)
 
 
-def save(models: Sequence[lgb.Booster], directory: str | Path) -> None:
-    """Write each model as text plus the feature list."""
+def save(models: Sequence[lgb.Booster], directory: str | Path, ties: str = "min") -> None:
+    """Write each model as text, the feature list and the tie rule its ``_rank`` features were built with."""
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     for i, m in enumerate(models):
         m.save_model(str(directory / f"model_{i}.txt"))
     (directory / "features.json").write_text(json.dumps(models[0].feature_name()))
+    (directory / "ranker.json").write_text(json.dumps({"ties": ties}))
+
+
+def load_ties(directory: str | Path) -> str:
+    """The tie rule a saved ranker was trained with; ``ordinal`` for rankers saved before the rule was recorded."""
+    meta = Path(directory) / "ranker.json"
+    ties = json.loads(meta.read_text())["ties"] if meta.exists() else "ordinal"
+    if ties not in TIES:
+        raise ValueError(f"{directory}: unknown tie rule {ties!r}")
+    return ties
 
 
 def load(directory: str | Path) -> list[lgb.Booster]:
@@ -204,9 +220,10 @@ class LearnedRanker:
     merge, so it must run last in the chain.
     """
 
-    def __init__(self, models: Sequence[lgb.Booster], max_candidates: int = 200) -> None:
+    def __init__(self, models: Sequence[lgb.Booster], max_candidates: int = 200, ties: str = "min") -> None:
         self.models = list(models)
         self.max_candidates = max_candidates
+        self.ties = ties
 
     def rank(self, query: MoleculeQuery, candidates: list[Candidate]) -> list[Candidate]:
         """The same candidates with learned scores."""
@@ -217,7 +234,7 @@ class LearnedRanker:
             [{"molecule": query.molecule_id, "source": c.source, "score": c.score, **c.features} for c in candidates],
             infer_schema_length=None,
         )
-        scores = predict(self.models, with_relative_features(rows))
+        scores = predict(self.models, with_relative_features(rows, self.ties))
         return [
             Candidate(c.smiles, c.key, float(s), c.source, c.features) for c, s in zip(candidates, scores, strict=True)
         ]

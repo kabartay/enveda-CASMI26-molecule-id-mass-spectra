@@ -99,3 +99,21 @@ def test_dropping_the_revealing_feature_removes_its_signal(tmp_path) -> None:
 def test_unknown_dropped_feature_is_refused() -> None:
     with pytest.raises(ValueError):
         lr.feature_names(drop=["no_such_feature"])
+
+
+def test_tied_values_share_a_rank_by_default() -> None:
+    rows = pl.DataFrame({"molecule": ["m"] * 3, "source": ["pool"] * 3, "score": [3.0, 2.0, 1.0], "label": [0, 0, 1]})
+    ranks = lr.with_relative_features(rows)["fp_ll_rank"].to_list()
+    assert ranks == [1.0, 1.0, 1.0]  # absent fp_ll is constant: its rank must not echo the score order
+    assert lr.with_relative_features(rows, "ordinal")["fp_ll_rank"].to_list() == [1.0, 2.0, 3.0]
+    with pytest.raises(ValueError):
+        lr.with_relative_features(rows, "dense")
+
+
+def test_saved_tie_rule_round_trips_and_old_rankers_read_ordinal(tmp_path) -> None:
+    models = lr.train(lr.with_relative_features(_dump(20)), seeds=(0,), rounds=5)
+    lr.save(models, tmp_path / "new")
+    assert lr.load_ties(tmp_path / "new") == "min"
+    lr.save(models, tmp_path / "old", ties="ordinal")
+    (tmp_path / "old" / "ranker.json").unlink()
+    assert lr.load_ties(tmp_path / "old") == "ordinal"
