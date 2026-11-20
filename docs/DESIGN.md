@@ -300,6 +300,12 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   off after 40 epochs while its training loss keeps falling (0.0502 at 60, against 0.0565 for 1024 wide): the first
   sign of overfitting, so more epochs need the held-out loss (logged per epoch since `9edc818`) or more dropout.
   About 750-800 s per 60-epoch model locally.
+- 2026-11-20: A5 epochs beyond 60 (`EPOCHS=120 CKPTS="80 100" fp_sweep.sh e120`, 1024 wide, MEASURED): fingerprint-only
+  MRR 0.420 / 0.416 / 0.414 at 80 / 100 / 120 epochs (60: 0.413; same seed, so the first 60 epochs are the earlier
+  run). 120 vs 60 +0.001 (CI -0.019 to +0.021), 120 vs 80 -0.006: the narrow model peaks at 60-80 epochs while its
+  training loss keeps falling (0.0547 at 120). The owner's rule was "run 300 if there is room for growth"; there
+  is none, so 300 epochs were not run. Width beats epochs: 2048 wide at 60 epochs (0.467) is +0.053 over 1024 wide
+  at 120 (CI +0.028 to +0.079).
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 
