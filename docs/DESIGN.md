@@ -318,6 +318,11 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   0.503 / 0.513 / 0.499 / 0.483 / 0.480 / 0.478 at 90 / 120 / 150 / 200 / 250 / 300. Peak at 120 (+0.010 over 60, CI
   -0.011 to +0.031: a plateau from 60 to 150), then overfitting: 250 and 300 are significantly below 60 (-0.023, CI
   -0.044 to -0.003; -0.024, CI -0.048 to -0.002). Chosen: 120 epochs, 2048 wide, synthetic rate 0.05.
+- 2026-11-20: v5's pipeline with only the A5 model replaced (`fp_pipeline.sh`, MEASURED; same pool settings, dropped
+  features and ordinal ties as ranker-noprior-fp): mixed 0.806 -> 0.821 (+0.014, CI +0.001 to +0.027), every fold
+  gains: ADOPT. Class1 0.877 -> 0.890, disjoint 0.735 -> 0.751: class 1 does not lose. Saved as ranker-noprior-fp2;
+  the `full` model (120 epochs, 1,124 s, 44 MB) ships as `fp_models/h2048s005-e120.npz`. Prepared as kernel v8.
+  The sigmoid in training overflows for large negative logits (a RuntimeWarning; the result, 0, is correct).
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 

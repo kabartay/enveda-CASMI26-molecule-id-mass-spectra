@@ -27,6 +27,10 @@ cp -R data/cache/external_index data/cache/ranker-* "$out/casmi-extra/"
 if [ -f data/cache/fp_models/fp_models/full.npz ]; then
   mkdir -p "$out/casmi-extra/fp_models" && cp data/cache/fp_models/fp_models/full.npz "$out/casmi-extra/fp_models/"
 fi
+if [ -f data/cache/fp_models/h2048s005-e300/e120/full.npz ]; then  # A5 2048 wide, synthetic 0.05, 120 epochs
+  mkdir -p "$out/casmi-extra/fp_models" && cp data/cache/fp_models/h2048s005-e300/e120/full.npz \
+    "$out/casmi-extra/fp_models/h2048s005-e120.npz"
+fi
 sha=$(git rev-parse --short HEAD)
 for name in casmi-code casmi-wheels casmi-extra; do
   cat > "$out/$name/dataset-metadata.json" <<JSON

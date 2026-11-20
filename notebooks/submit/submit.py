@@ -20,8 +20,8 @@ import sys
 import time
 
 INPUT = "/kaggle/input"
-RANKER = "ranker-noprior-fp"  # a casmi-extra directory: ranker-all, ranker-noprior(-fp), ranker-c300(np)
-FP_MODEL = "fp_models/full.npz"  # A5 fp_ll feature (weight 0), for a ranker trained with it; None otherwise
+RANKER = "ranker-noprior-fp2"  # a casmi-extra directory: ranker-noprior(-fp, -fp2), ranker-c300(np)
+FP_MODEL = "fp_models/h2048s005-e120.npz"  # A5 fp_ll feature (weight 0), for a ranker trained with it; None otherwise
 # Pool prior and list length the ranker was trained with. v3-v5 (default, best public LB): popularity 0.1, 100 kept.
 # v6 / v7: ["--popularity-weight", "0", "--prior", "np_likeness=0", "--prior", "annotation=0", "--prior", "entries=0",
 # "--pool-max", "300"] with ranker-c300 / ranker-c300np and FP_MODEL None (docs/SUBMISSION.md).
