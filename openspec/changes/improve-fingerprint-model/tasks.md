@@ -1,10 +1,10 @@
 ## 1. Measure
 
-- [ ] 1.1 `scripts/experiments/fp_only_mrr.py`: fingerprint-only MRR of a dump's pool candidates (disjoint), with fold breakdown; baseline 0.366 on `dump-mix-all-fp`. Verify: `.venv/bin/python scripts/experiments/fp_only_mrr.py runs/dump-mix-all-fp.parquet`
+- [x] 1.1 `scripts/experiments/fp_only_mrr.py`: fingerprint-only MRR of a dump's pool candidates (disjoint), with fold breakdown; baseline 0.366 on `dump-mix-all-fp`. Verify: `.venv/bin/python scripts/experiments/fp_only_mrr.py runs/dump-mix-all-fp.parquet`
 
 ## 2. Train
 
-- [ ] 2.1 Epochs: 20 vs 60 on fold-specific models; record loss curves and fingerprint-only MRR. Verify: `fp_only_mrr.py` on the new dump
+- [x] 2.1 Epochs: 20 vs 60 on fold-specific models; record loss curves and fingerprint-only MRR (0.365 / 0.400 / 0.413 at 20 / 40 / 60; 60 vs 20 +0.048, CI +0.027 to +0.070, every fold). Verify: `fp_only_mrr.py` on the new dump
 - [ ] 2.2 Width: hidden (1024, 1024) vs (2048, 2048) at the better epoch count. Verify: as 2.1
 - [ ] 2.3 Training spectra: synthetic_rate 0.2 vs 0.05 (fewer drug-like enveda-180 spectra). Verify: as 2.1
 

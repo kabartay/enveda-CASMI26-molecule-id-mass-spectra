@@ -283,6 +283,12 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   (the score order through ties, which carries the old pool prior, or the prior's top-100 cut), but separating
   them costs more submissions on a coarse board. Every LB result so far agrees on one thing: the offline check
   moves the opposite way to the LB on any feature that marks a known natural product.
+- 2026-11-20: A5 epochs (`improve-fingerprint-model` 2.1, `fp_epochs.sh`, MEASURED). Fingerprint-only MRR (answer's
+  rank among the disjoint pool candidates by `fp_ll` alone; no prior can lift it; `fp_only_mrr.py`): 20 epochs 0.365
+  (the Kaggle-trained models gave 0.366), 40 epochs 0.400, 60 epochs 0.413. 60 vs 20: +0.048 (CI +0.027 to +0.070),
+  every fold gains; 60 vs 40: +0.013 (CI -0.005 to +0.032). Loss 0.0604 -> 0.0578 -> 0.0565, still falling.
+  Locally an epoch takes 5-9 s (6 threads; 38-40 s on Kaggle's 4 CPUs), so a five-fold set of 60 epochs is about
+  30-40 min. The falsification bar (less than +0.03 from 3x epochs and 2x width) is already passed by epochs alone.
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 
