@@ -68,6 +68,7 @@ Library search, in more detail:
 | Second leaderboard submission | public LB 0.219 (COCONUT + PubChemLite candidates, analogues, fragments, MassBank, LightGBM ranker; 95 min on Kaggle CPU) |
 | Third leaderboard submission | public LB 0.289 (same, ranker without the popularity and annotation features; 98 min on Kaggle CPU) |
 | Fourth leaderboard submission | public LB 0.290 (same, plus the fingerprint model's score as a ranker input; 89 min on Kaggle CPU) |
+| Fifth leaderboard submission | public LB 0.272 (no prior at all: ranker and candidate pool without popularity, annotation, COCONUT and NP-likeness; 90 min on Kaggle CPU) |
 | PubChem/COCONUT retrieval (class 2) | planned |
 | Learned re-ranker | planned |
 

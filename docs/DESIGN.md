@@ -50,6 +50,7 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
 | 2026-11-17 | pool + A2 A3 A4 A8 A9 + A6 ranker (kernel v3, `a433ae3`) | public LB | 0.219 | +0.077; check set (mixed) 0.904; public A3 + A4 + GBDT reached 0.266 |
 | 2026-11-17 | same, ranker without the prior features (ablation A, kernel v4, `f56db1a`) | public LB | 0.289 | +0.070 over v3; check set (mixed) 0.806 (-0.098): offline and LB move in opposite directions |
 | 2026-11-17 | same, plus A5 fp_ll as a ranker feature (ablation B, kernel v5, `80c191f`) | public LB | 0.290 | +0.001 over v4: neutral, as offline (0.8064 -> 0.8064) |
+| 2026-11-19 | shared rank ties, ranker also without COCONUT membership and NP-likeness, fame-free pool prior, 300 pool candidates (ablation C, kernel v6, `49ae8ab`) | public LB | 0.272 | -0.018 under v5; check set (mixed) 0.687 |
 | 2026-11-17 | library search, entropy similarity (A1), max, 10 ppm | np-examples, 5 folds, class1, 250 | 0.9181 | +0.018, CI +0.003 to +0.035; folds 1 (-0.010) and 4 (-0.008) lose: not adopted |
 | 2026-11-17 | library search, max, mass offset +1.5 ppm, 7 ppm window (A2) | same | 0.8982 | -0.002, CI -0.011 to +0.004: not adopted for class 1; re-test on the pool, where the window size matters |
 
@@ -260,6 +261,18 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   the answer among the pool's top 100 for only 201 of 250 disjoint queries (249 before): within the window it
   orders zero-spectra candidates by mass error, which is noise, so it drops answers of any kind. Next: keep 300
   pool candidates (`--pool-max`) and let analogues and fragments choose the ranker's 200.
+- 2026-11-19: 300 pool candidates (MEASURED): the answer reaches the ranker for 244 of 250 disjoint queries (201
+  with 100); mixed 0.654 -> 0.687 (CI +0.016 to +0.053, every fold gains; class1 0.883, disjoint 0.492). Local
+  `predict` 2.4 s per molecule, no slower than before.
+- 2026-11-20: LB ablation C, MEASURED: kernel v6 (`49ae8ab`, ranker-c300; `predict` 3,193 s, about 90 min in all)
+  scores public LB 0.272, against 0.290 for v5. Removing the rest of the prior costs on the LB too, so the LB has
+  an optimum between v3 (full prior, 0.219) and v6 (none, 0.272): popularity, COCONUT entries and annotation hurt
+  (v3 -> v4 +0.070), while some of what v4 still saw helps. v6 changed four things at once (shared ties, no COCONUT
+  membership or NP-likeness in the ranker, fame-free pool prior, 300 candidates), so the next ablations put back
+  one at a time. First candidate: COCONUT membership and NP-likeness, which say "natural product" rather than
+  "studied compound", and the test is a natural-product panel.
+- 2026-11-20: v6's dumps with COCONUT membership and NP-likeness back in the ranker (`ranker-c300np`, MEASURED):
+  mixed 0.687 -> 0.725 (CI +0.022 to +0.055, every fold gains; class1 0.884, disjoint 0.566). Prepared as kernel v7.
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 
