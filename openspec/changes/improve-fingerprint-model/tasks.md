@@ -1,0 +1,18 @@
+## 1. Measure
+
+- [ ] 1.1 `scripts/experiments/fp_only_mrr.py`: fingerprint-only MRR of a dump's pool candidates (disjoint), with fold breakdown; baseline 0.366 on `dump-mix-all-fp`. Verify: `.venv/bin/python scripts/experiments/fp_only_mrr.py runs/dump-mix-all-fp.parquet`
+
+## 2. Train
+
+- [ ] 2.1 Epochs: 20 vs 60 on fold-specific models; record loss curves and fingerprint-only MRR. Verify: `fp_only_mrr.py` on the new dump
+- [ ] 2.2 Width: hidden (1024, 1024) vs (2048, 2048) at the better epoch count. Verify: as 2.1
+- [ ] 2.3 Training spectra: synthetic_rate 0.2 vs 0.05 (fewer drug-like enveda-180 spectra). Verify: as 2.1
+
+## 3. Pipeline
+
+- [ ] 3.1 Best model as a ranker feature and as a weighted score after the ranker; class 1 must not lose (adoption rule on the class1 dump). Verify: `casmi compare`
+- [ ] 3.2 Kaggle run and owner-approved submission of the best variant; record public LB
+
+## 4. Documentation
+
+- [ ] 4.1 DESIGN.md results rows and findings; SUBMISSION.md settings

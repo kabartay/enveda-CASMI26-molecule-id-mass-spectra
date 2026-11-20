@@ -543,12 +543,23 @@ def cmd_train_fingerprint(args: argparse.Namespace) -> int:
         flush=True,
     )
     args.out.mkdir(parents=True, exist_ok=True)
-    config = fingerprint_model.TrainConfig(epochs=args.epochs)
+    config = fingerprint_model.TrainConfig(
+        epochs=args.epochs, hidden=tuple(args.hidden), synthetic_rate=args.synthetic_rate
+    )
     for name in args.models:
         began = time.time()
         exclude = None if name == "full" else int(name)
-        model = fingerprint_model.train(data, exclude, config, log=lambda line: print(line, flush=True))
-        model.save(args.out / ("full.npz" if exclude is None else f"fold{exclude}.npz"))
+        file = "full.npz" if exclude is None else f"fold{exclude}.npz"
+
+        def checkpoint(epoch: int, model: fingerprint_model.FingerprintMLP, file: str = file) -> None:
+            if epoch in (args.checkpoint or []) and epoch < args.epochs:
+                (args.out / f"e{epoch}").mkdir(exist_ok=True)
+                model.save(args.out / f"e{epoch}" / file)
+
+        model = fingerprint_model.train(
+            data, exclude, config, log=lambda line: print(line, flush=True), on_epoch=checkpoint
+        )
+        model.save(args.out / file)
         print(f"model {name}: {time.time() - began:.0f} s", flush=True)
     print(f"total {time.time() - start:.0f} s, peak RSS {peak_rss_gb():.1f} GB")
     return 0
@@ -750,6 +761,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out", type=Path, required=True, help="directory for fold{F}.npz and full.npz")
     p.add_argument("--models", nargs="+", default=["0", "1", "2", "3", "4", "full"], help="folds to exclude, or full")
     p.add_argument("--epochs", type=int, default=fingerprint_model.TrainConfig().epochs)
+    p.add_argument("--checkpoint", type=int, action="append", help="also save the models after this epoch in eN/")
+    p.add_argument("--hidden", type=int, nargs="+", default=list(fingerprint_model.TrainConfig().hidden))
+    p.add_argument("--synthetic-rate", type=float, default=fingerprint_model.TrainConfig().synthetic_rate)
     p.set_defaults(func=cmd_train_fingerprint)
 
     p = sub.add_parser("compare", help="adoption rule on two saved runs")

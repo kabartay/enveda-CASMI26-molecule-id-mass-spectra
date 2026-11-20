@@ -77,3 +77,15 @@ def test_excluded_fold_is_not_trained_on(data: fm.TrainingData) -> None:
     fm.train(data, exclude_fold=fold, config=fm.TrainConfig(epochs=1, hidden=(8,)), log=seen.append)
     expected = sum(fold_of(k) != fold for k in data.keys)
     assert f" {expected} spectra" in seen[0]
+
+
+def test_on_epoch_sees_every_epoch(data: fm.TrainingData) -> None:
+    seen: list[int] = []
+    fm.train(
+        data,
+        None,
+        fm.TrainConfig(epochs=3, batch=2, hidden=(8,)),
+        log=lambda _: None,
+        on_epoch=lambda n, _: seen.append(n),
+    )
+    assert seen == [1, 2, 3]

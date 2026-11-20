@@ -17,6 +17,7 @@ test molecules are natural products.
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from itertools import pairwise
 from pathlib import Path
@@ -166,9 +167,16 @@ def _bce(z: np.ndarray, y: np.ndarray) -> float:
 
 
 def train(
-    data: TrainingData, exclude_fold: int | None, config: TrainConfig = TrainConfig(), log=print
+    data: TrainingData,
+    exclude_fold: int | None,
+    config: TrainConfig = TrainConfig(),
+    log=print,
+    on_epoch: Callable[[int, FingerprintMLP], None] | None = None,
 ) -> FingerprintMLP:
-    """Train on every structure outside ``exclude_fold`` (``None``: all structures)."""
+    """Train on every structure outside ``exclude_fold`` (``None``: all structures).
+
+    ``on_epoch(n, model)`` runs after epoch ``n`` (1-based), e.g. to save checkpoints.
+    """
     rng = np.random.default_rng(config.seed)
     keep_structure = np.ones(len(data.keys), dtype=bool)
     if exclude_fold is not None:
@@ -205,6 +213,8 @@ def train(
             f"  epoch {epoch + 1}/{config.epochs}: {picks.size} spectra, "
             f"loss {np.mean(losses):.5f}, {time.time() - began:.0f} s"
         )
+        if on_epoch is not None:
+            on_epoch(epoch + 1, model)
     return model
 
 
