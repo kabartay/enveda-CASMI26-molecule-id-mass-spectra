@@ -89,3 +89,13 @@ def test_on_epoch_sees_every_epoch(data: fm.TrainingData) -> None:
         on_epoch=lambda n, _: seen.append(n),
     )
     assert seen == [1, 2, 3]
+
+
+def test_excluded_fold_logs_a_held_out_loss(data: fm.TrainingData) -> None:
+    lines: list[str] = []
+    excluded = fm.fold_of(data.keys[0])
+    fm.train(data, excluded, fm.TrainConfig(epochs=2, batch=2, hidden=(8,)), log=lines.append)
+    assert all("held-out loss" in line for line in lines)
+    lines.clear()
+    fm.train(data, None, fm.TrainConfig(epochs=1, batch=2, hidden=(8,)), log=lines.append)
+    assert "held-out" not in lines[0]

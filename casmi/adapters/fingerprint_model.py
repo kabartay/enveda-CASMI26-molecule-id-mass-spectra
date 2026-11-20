@@ -35,6 +35,8 @@ from casmi.domain.folds import fold_of
 from casmi.domain.spectrum import MoleculeQuery
 
 N_BITS = 2048
+VAL_SPECTRA = 5000
+"""Held-out spectra scored after every epoch when a fold is excluded."""
 _MORGAN = rdFingerprintGenerator.GetMorganGenerator(radius=2, fpSize=N_BITS)
 
 
@@ -175,13 +177,21 @@ def train(
 ) -> FingerprintMLP:
     """Train on every structure outside ``exclude_fold`` (``None``: all structures).
 
-    ``on_epoch(n, model)`` runs after epoch ``n`` (1-based), e.g. to save checkpoints.
+    ``on_epoch(n, model)`` runs after epoch ``n`` (1-based), e.g. to save checkpoints. With a fold excluded, each
+    epoch also logs the loss on up to ``VAL_SPECTRA`` of its spectra (non-synthetic structures, fixed sample, no
+    dropout): the held-out curve that shows overfitting, which the training loss cannot.
     """
     rng = np.random.default_rng(config.seed)
     keep_structure = np.ones(len(data.keys), dtype=bool)
     if exclude_fold is not None:
         keep_structure = np.array([fold_of(k) != exclude_fold for k in data.keys])
     rows = np.nonzero(keep_structure[data.structure])[0]
+    val = None
+    if exclude_fold is not None:  # own generator, so the training sample sequence is unchanged
+        held = np.nonzero(~keep_structure[data.structure] & ~data.synthetic_only[data.structure])[0]
+        val = np.sort(np.random.default_rng(config.seed + 1).permutation(held)[:VAL_SPECTRA])
+        x_val = data.x[val].toarray()
+        y_val = np.unpackbits(data.fingerprints[data.structure[val]], axis=1)[:, :N_BITS].astype(np.float32)
     order = rows[np.argsort(data.structure[rows], kind="stable")]
     sids, starts, counts = np.unique(data.structure[order], return_index=True, return_counts=True)
     model = FingerprintMLP.init(data.x.shape[1], config.hidden, config.seed)
@@ -211,7 +221,9 @@ def train(
                 p -= config.lr * (mi / (1 - 0.9**step)) / (np.sqrt(vi / (1 - 0.999**step)) + 1e-8)
         log(
             f"  epoch {epoch + 1}/{config.epochs}: {picks.size} spectra, "
-            f"loss {np.mean(losses):.5f}, {time.time() - began:.0f} s"
+            f"loss {np.mean(losses):.5f}"
+            + (f", held-out loss {_bce(model.logits(x_val), y_val):.5f}" if val is not None and val.size else "")
+            + f", {time.time() - began:.0f} s"
         )
         if on_epoch is not None:
             on_epoch(epoch + 1, model)
