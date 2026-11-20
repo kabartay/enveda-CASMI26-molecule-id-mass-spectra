@@ -314,6 +314,10 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   rising to 60: the bit probabilities grow overconfident, but the order of candidates still improves. The
   held-out BCE is therefore not the stopping rule; the fingerprint-only MRR at checkpoints is. Still rising at 60,
   so it is trained to 300 epochs (owner: "if room for growth, run 300").
+- 2026-11-20: A5 combined to 300 epochs (`EPOCHS=300 CKPTS="90 120 150 200 250"`, MEASURED): fingerprint-only MRR
+  0.503 / 0.513 / 0.499 / 0.483 / 0.480 / 0.478 at 90 / 120 / 150 / 200 / 250 / 300. Peak at 120 (+0.010 over 60, CI
+  -0.011 to +0.031: a plateau from 60 to 150), then overfitting: 250 and 300 are significantly below 60 (-0.023, CI
+  -0.044 to -0.003; -0.024, CI -0.048 to -0.002). Chosen: 120 epochs, 2048 wide, synthetic rate 0.05.
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 
