@@ -289,6 +289,11 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   every fold gains; 60 vs 40: +0.013 (CI -0.005 to +0.032). Loss 0.0604 -> 0.0578 -> 0.0565, still falling.
   Locally an epoch takes 5-9 s (6 threads; 38-40 s on Kaggle's 4 CPUs), so a five-fold set of 60 epochs is about
   30-40 min. The falsification bar (less than +0.03 from 3x epochs and 2x width) is already passed by epochs alone.
+- 2026-11-20: A5 synthetic rate (`improve-fingerprint-model` 2.3, `fp_sweep.sh syn005 --synthetic-rate 0.05`,
+  MEASURED): keeping 5% instead of 20% of the enveda-180-only structures per epoch gives fingerprint-only MRR
+  0.376 / 0.412 / 0.429 at 20 / 40 / 60 epochs (0.365 / 0.400 / 0.413 at 0.2). At 60: +0.016 (CI -0.006 to +0.038),
+  folds 1 (-0.015) and 4 (-0.006) lose: not adopted alone. Higher at every checkpoint, so it stays a candidate for
+  the combined model; it also trains faster (about 300 s per 60-epoch model).
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 

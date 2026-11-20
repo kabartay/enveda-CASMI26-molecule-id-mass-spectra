@@ -6,7 +6,7 @@
 
 - [x] 2.1 Epochs: 20 vs 60 on fold-specific models; record loss curves and fingerprint-only MRR (0.365 / 0.400 / 0.413 at 20 / 40 / 60; 60 vs 20 +0.048, CI +0.027 to +0.070, every fold). Verify: `fp_only_mrr.py` on the new dump
 - [ ] 2.2 Width: hidden (1024, 1024) vs (2048, 2048) at the better epoch count. Verify: as 2.1
-- [ ] 2.3 Training spectra: synthetic_rate 0.2 vs 0.05 (fewer drug-like enveda-180 spectra). Verify: as 2.1
+- [x] 2.3 Training spectra: synthetic_rate 0.2 vs 0.05 (fewer drug-like enveda-180 spectra). Verify: as 2.1 (0.429 vs 0.413 at 60 epochs, +0.016, CI -0.006 to +0.038, folds 1 and 4 lose: not adopted alone)
 
 ## 3. Pipeline
 
