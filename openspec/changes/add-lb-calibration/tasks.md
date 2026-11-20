@@ -13,7 +13,7 @@
 ## 3. LB-calibrated check
 
 - [x] 3.1 Test whether a subset or weighting of np-examples orders v2-v5 as the LB does; record in DESIGN.md (2026-11-18: it cannot; every np-examples answer is a studied compound. Owner chose the LB as the class-2 judge, offline check for class 1 only)
-- [ ] 3.2 Ablation C (`scripts/experiments/lb_ablation_c.sh`, `ranker-c`): shared rank ties, ranker without the studied-compound marks, pool prior without fame; offline mixed MRR, Kaggle run, owner-approved submission, public LB
+- [x] 3.2 Ablation C (`scripts/experiments/lb_ablation_c.sh`, `ranker-c`): shared rank ties, ranker without the studied-compound marks, pool prior without fame; offline mixed MRR, Kaggle run, owner-approved submission, public LB
 - [ ] 3.3 Re-decide A1, A5 (as a candidate source), A10 and spectrum_mean: class-1 effects offline, class-2 effects on the LB
 
 ## 4. Documentation

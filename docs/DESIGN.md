@@ -51,6 +51,7 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
 | 2026-11-17 | same, ranker without the prior features (ablation A, kernel v4, `f56db1a`) | public LB | 0.289 | +0.070 over v3; check set (mixed) 0.806 (-0.098): offline and LB move in opposite directions |
 | 2026-11-17 | same, plus A5 fp_ll as a ranker feature (ablation B, kernel v5, `80c191f`) | public LB | 0.290 | +0.001 over v4: neutral, as offline (0.8064 -> 0.8064) |
 | 2026-11-19 | shared rank ties, ranker also without COCONUT membership and NP-likeness, fame-free pool prior, 300 pool candidates (ablation C, kernel v6, `49ae8ab`) | public LB | 0.272 | -0.018 under v5; check set (mixed) 0.687 |
+| 2026-11-20 | v6 with COCONUT membership and NP-likeness back in the ranker (kernel v7, `5682f52`) | public LB | 0.245 | -0.027 under v6, while offline gained +0.038 |
 | 2026-11-17 | library search, entropy similarity (A1), max, 10 ppm | np-examples, 5 folds, class1, 250 | 0.9181 | +0.018, CI +0.003 to +0.035; folds 1 (-0.010) and 4 (-0.008) lose: not adopted |
 | 2026-11-17 | library search, max, mass offset +1.5 ppm, 7 ppm window (A2) | same | 0.8982 | -0.002, CI -0.011 to +0.004: not adopted for class 1; re-test on the pool, where the window size matters |
 
@@ -273,6 +274,15 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   "studied compound", and the test is a natural-product panel.
 - 2026-11-20: v6's dumps with COCONUT membership and NP-likeness back in the ranker (`ranker-c300np`, MEASURED):
   mixed 0.687 -> 0.725 (CI +0.022 to +0.055, every fold gains; class1 0.884, disjoint 0.566). Prepared as kernel v7.
+- 2026-11-20: kernel v7 MEASURED (`5682f52`; `predict` 3,306 s, about 93 min; it waited 8 h for a Kaggle CPU
+  slot): public LB 0.245, against 0.272 for v6. COCONUT membership and NP-likeness act like the fame features on
+  the LB: offline +0.038, LB -0.027. LB so far: v2 0.142, v3 0.219, v4 0.289, v5 0.290, v6 0.272, v7 0.245.
+  Caution on reading these: the public split is about 125 molecules, so one molecule moving from rank 2 to rank 1
+  is about 0.004 and 0.027 is a handful of molecules; the private split (about 70%) decides. v4 kept COCONUT
+  membership and NP-likeness and still scored 0.289, so what v6 lost against v4 must sit in the other changes
+  (the score order through ties, which carries the old pool prior, or the prior's top-100 cut), but separating
+  them costs more submissions on a coarse board. Every LB result so far agrees on one thing: the offline check
+  moves the opposite way to the LB on any feature that marks a known natural product.
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 
