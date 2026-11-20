@@ -294,6 +294,12 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   0.376 / 0.412 / 0.429 at 20 / 40 / 60 epochs (0.365 / 0.400 / 0.413 at 0.2). At 60: +0.016 (CI -0.006 to +0.038),
   folds 1 (-0.015) and 4 (-0.006) lose: not adopted alone. Higher at every checkpoint, so it stays a candidate for
   the combined model; it also trains faster (about 300 s per 60-epoch model).
+- 2026-11-20: A5 width (`improve-fingerprint-model` 2.2, `fp_sweep.sh h2048 --hidden 2048 2048`, MEASURED):
+  fingerprint-only MRR 0.421 / 0.466 / 0.467 at 20 / 40 / 60 epochs (1024 wide: 0.365 / 0.400 / 0.413). At 60:
+  +0.054 (CI +0.027 to +0.082), every fold gains: ADOPT. At 40: +0.066 (CI +0.039 to +0.094). The wide model levels
+  off after 40 epochs while its training loss keeps falling (0.0502 at 60, against 0.0565 for 1024 wide): the first
+  sign of overfitting, so more epochs need the held-out loss (logged per epoch since `9edc818`) or more dropout.
+  About 750-800 s per 60-epoch model locally.
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 
