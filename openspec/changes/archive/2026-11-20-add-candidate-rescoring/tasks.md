@@ -26,4 +26,4 @@
 
 ## 4. Docs
 
-- [ ] 4.1 DESIGN.md results rows; ARCHITECTURE.md lists the new adapters and commands; SUBMISSION.md inputs
+- [x] 4.1 DESIGN.md results rows; ARCHITECTURE.md lists the new adapters and commands; SUBMISSION.md inputs

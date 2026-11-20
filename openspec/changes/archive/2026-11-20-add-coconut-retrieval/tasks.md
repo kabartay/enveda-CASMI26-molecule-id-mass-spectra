@@ -11,7 +11,7 @@
 ## 3. Evaluation
 
 - [x] 3.1 `evaluate --protocol disjoint --generators library,pool` on np-examples, 5 folds: MRR, recall@25, window size, time: MRR 0.172, recall@25 0.672, 0.84 s/molecule
-- [ ] 3.2 Prior variants (each alone, then combined) under the adoption rule
+- [x] 3.2 Prior variants (each alone, then combined) under the adoption rule (popularity A8 adopted offline; then the LB ablations v3-v7 in `add-lb-calibration` showed the offline rule cannot judge prior variants: fame features gain offline and lose on the LB; v5's prior kept)
 - [x] 3.3 `class1` MRR does not drop (adoption rule against 0.900): 0.900 -> 0.903, no fold drops
 
 ## 4. Submission
@@ -21,4 +21,4 @@
 
 ## 5. Docs
 
-- [ ] 5.1 DESIGN.md decision and results rows; ARCHITECTURE.md lists the new adapters; DATA.md describes the COCONUT cache
+- [x] 5.1 DESIGN.md decision and results rows; ARCHITECTURE.md lists the new adapters; DATA.md describes the COCONUT cache

@@ -18,4 +18,4 @@
 
 ## 4. Documentation
 
-- [ ] 4.1 DESIGN.md results rows; SUBMISSION.md notebook settings (RANKER, FP_MODEL)
+- [x] 4.1 DESIGN.md results rows; SUBMISSION.md notebook settings (RANKER, FP_MODEL)

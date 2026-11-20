@@ -74,11 +74,16 @@ one library peaked at 4.8 GB RSS. Never read the peak columns of all rows at onc
 
 ## External data
 
-None used yet. Each source added here needs: URL, version or download date, licence, size, and how it
-reaches the offline notebook (a Kaggle dataset, public if the licence allows).
+Raw downloads live in `data/external/` (not in git). Each reaches the offline notebook through the private
+`casmi-extra` dataset, as a derived file (metric-key cache or slim copy), never as the raw download.
 
-| Source | Use | Licence | Status |
-|---|---|---|---|
-| RDKit 2026.3.3 wheel | metric key in the notebook | BSD-3-Clause | needed for the first submission |
-| PubChem | class-2 candidate retrieval | to check (NCBI data policy; some depositor terms) | planned |
-| COCONUT | natural-product candidates | to check | planned |
+| Source | Version / date | Use | Licence | Size | In the notebook |
+|---|---|---|---|---|---|
+| RDKit wheel | 2026.3.3 | metric key | BSD-3-Clause | | `casmi-wheels` |
+| COCONUT (`coconut_csv_lite-11-2026`) | November 2026 release | class-2 candidate pool, NP-likeness, annotation, entries | CC0 | 738,793 rows, 479,689 InChIKey first blocks | `coconut.parquet`: metric key, formula, mass and prior columns of every structure (`build-coconut-cache`; 15,221 s under load, 473,151 distinct metric keys, 5 rows without a key, 17.6 MB) |
+| PubChemLite for Exposomics | 2026-09-25 (Zenodo) | extra candidates and the popularity prior (PubMed and patent counts) | CC BY 4.0 (Schymanski et al., J. Cheminform. 13, 19, 2021) | 469,602 structures | `pubchemlite.parquet`: key, SMILES, mass, PubMed and patent counts, annotation types (12 MB) |
+| MassBank | 2026.11 release | external reference spectra (A9) | CC0, CC BY, CC BY-SA records only; 41,908 NC records dropped | 102,635 records kept, 94,117 spectra indexed, 8,398 structures | `external_index/` (`build-external-index`) |
+| PubChem (full) | | class-2 candidates beyond PubChemLite | NCBI data policy; some depositor terms | | not used |
+
+Models trained on the competition data (`ranker-*/`, `fp_models/`) also travel in `casmi-extra`, which is why that
+dataset stays private (the data licence is CC BY-NC 4.0).

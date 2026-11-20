@@ -20,6 +20,19 @@ missing package fails in seconds.
 Nothing derived from the competition data is uploaded: the notebook builds the structure-key cache
 and the library index inside the run.
 
+## Notebook settings
+
+The constants at the top of `notebooks/submit/submit.py` choose the pipeline; the ranker must be the one trained
+on dumps made with the same pool settings.
+
+| Constant | Meaning | v5 (best public LB, 0.290) | v6 / v7 |
+|---|---|---|---|
+| `RANKER` | directory of `casmi-extra` holding the LightGBM ranker | `ranker-noprior-fp` | `ranker-c300` / `ranker-c300np` |
+| `FP_MODEL` | A5 model adding `fp_ll` (weight 0) | `fp_models/full.npz` | `None` |
+| `POOL_PRIOR` | pool prior flags and list length | `--popularity-weight 0.1` (100 kept) | prior without fame, `--pool-max 300` |
+
+Every submission and its public score is a row in `docs/DESIGN.md` (results table).
+
 ## Steps
 
 1. Commit; the package script refuses uncommitted changes under `casmi/`.
