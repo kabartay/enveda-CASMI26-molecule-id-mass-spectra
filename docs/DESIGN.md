@@ -306,6 +306,14 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   training loss keeps falling (0.0547 at 120). The owner's rule was "run 300 if there is room for growth"; there
   is none, so 300 epochs were not run. Width beats epochs: 2048 wide at 60 epochs (0.467) is +0.053 over 1024 wide
   at 120 (CI +0.028 to +0.079).
+- 2026-11-20: A5 combined, 2048 wide with synthetic rate 0.05 (`EPOCHS=60 CKPTS="30 40 50" fp_sweep.sh h2048s005`,
+  MEASURED): fingerprint-only MRR 0.463 / 0.483 / 0.494 / 0.503 at 30 / 40 / 50 / 60 epochs. Against 2048 wide at
+  rate 0.2, at 60: +0.036 (CI +0.015 to +0.058), fold 2 -0.009: the every-fold rule does not adopt it, although the
+  CI clears zero; best model so far (current A5 0.365). The held-out loss (BCE on 5,000 spectra of the excluded
+  fold) is lowest at epochs 27-30 on every fold (0.0662-0.0680) and rises after, while the ranking measure keeps
+  rising to 60: the bit probabilities grow overconfident, but the order of candidates still improves. The
+  held-out BCE is therefore not the stopping rule; the fingerprint-only MRR at checkpoints is. Still rising at 60,
+  so it is trained to 300 epochs (owner: "if room for growth, run 300").
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 
