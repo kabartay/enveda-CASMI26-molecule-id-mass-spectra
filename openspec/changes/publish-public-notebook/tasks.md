@@ -3,10 +3,10 @@
 - [ ] 1.1 `casmi/adapters/fingerprint_torch.py`: same model, loss, sampling and `.npz` output as `fingerprint_model.train`; device auto (cuda, mps, cpu). Verify: `pytest tests/adapters/test_fingerprint_torch.py` (a torch-trained model loads in `FingerprintMLP` and scores the right candidate)
 - [ ] 1.2 Parity: fold models (2048 wide, synthetic 0.05, 120 epochs) trained on MPS; fingerprint-only MRR within 0.02 of the numpy 0.513. Verify: `fp_only_mrr.py` on the disjoint dump
 
-## 2. In-run pipeline
+## 2. Notebook and datasets
 
-- [ ] 2.1 `notebooks/public/` script: caches, GPU fingerprint models (5 folds + full), class1 and disjoint dumps, ranker, predict, check-submission; time per step logged. Verify: a reduced local run (2 folds, few molecules) end to end
-- [ ] 2.2 Public datasets staged by a package script: code (MIT) and clean caches with licence and attribution text; nothing derived from competition data. Verify: file list reviewed against CLAUDE.md
+- [ ] 2.1 `notebooks/public/` script: competition data in, caches built in the run, predict with the published models, check-submission; time per step logged. Verify: local run on the visible test
+- [ ] 2.2 Three public datasets staged by a package script: code (MIT), external caches (CC0 / CC BY / CC BY-SA, with attribution text), models (CC BY-NC 4.0, with attribution to the competition data). No raw competition data, no cache built from it. Verify: file list reviewed against CLAUDE.md
 
 ## 3. Write-up
 

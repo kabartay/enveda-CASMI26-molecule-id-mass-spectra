@@ -49,6 +49,9 @@ Personal Kaggle entry (not Finkele work). Repository and chat are in English.
   Before it goes public, check that nothing derived from the competition data is tracked.
 - Public notebook (owner, 2026-11-21): the `casmi` code (MIT) and the clean external caches (COCONUT CC0,
   PubChemLite CC BY 4.0, permissive MassBank records) may be published for a public Kaggle notebook (public
-  sharing is allowed by the rules). Models trained on competition data (rankers, fingerprint models) are not
-  uploaded publicly; the public notebook trains them inside its run. The GitHub repo itself stays private.
+  sharing is allowed by the rules). Changed the same day: models are trained locally (M3 Max GPU) and the ones
+  the public notebook uses (ranker, fingerprint model) are published as a public CC BY-NC 4.0 dataset with
+  attribution; the public notebook runs on Kaggle CPU. Raw competition data and caches built from it are never
+  uploaded. The GitHub repo itself stays private.
+- Training runs locally (MPS) by default; Kaggle GPU only when local cannot do it.
 - Code licence: MIT (`LICENSE`), as the competition requires of winning code.
