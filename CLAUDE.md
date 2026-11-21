@@ -53,5 +53,6 @@ Personal Kaggle entry (not Finkele work). Repository and chat are in English.
   the public notebook uses (ranker, fingerprint model) are published as a public CC BY-NC 4.0 dataset with
   attribution; the public notebook runs on Kaggle CPU. Raw competition data and caches built from it are never
   uploaded. The GitHub repo itself stays private.
-- Training runs locally (MPS) by default; Kaggle GPU only when local cannot do it.
+- Training runs locally (MPS) by default; Kaggle GPU only when local cannot do it. MPS sits about 0.02 under numpy
+  on fingerprint-only MRR (DESIGN 2026-11-21): compare arms on one trainer; check a model to be shipped against numpy.
 - Code licence: MIT (`LICENSE`), as the competition requires of winning code.

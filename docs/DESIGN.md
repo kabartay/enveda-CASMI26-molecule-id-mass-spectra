@@ -373,6 +373,15 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   scored by our fingerprint model; (2) restrict priors and fingerprint scores to ranks 2-25, rank 1 from library
   evidence; (3) dedup and fill on the metric key; (4) A10 network on the LB; (5) forward simulation is GPU-heavy
   and needs third-party models: only if the owner rents GPU after (1)-(4) show progress.
+- 2026-11-21: A5 trained on the M3 Max GPU (`fingerprint_torch.py`, `--trainer mps`; `EPOCHS=120 CKPTS=60
+  fp_sweep.sh mps-h2048s005`, MEASURED). Training losses match the numpy run (epoch 120: train 0.041, held-out
+  0.068); 2-4 s per epoch, 31 min for the five fold models against about 90 min for numpy. Fingerprint-only MRR:
+  0.470 at 60 (numpy 0.503, -0.033) and 0.493 at 120 (numpy 0.513, -0.020); per fold at 120 0.466 / 0.577 / 0.493 /
+  0.499 / 0.438 against 0.479 / 0.573 / 0.522 / 0.533 / 0.464. The parity bar (within 0.02 at 120) is met only just,
+  and MPS is lower on 4 of 5 folds at both checkpoints, so a small systematic gap is possible; the only intended
+  difference is the dropout masks (torch's generator), and the 1-epoch test at dropout 0 matches numpy to 1e-4.
+  Decision: MPS for sweeps and comparisons (each arm on the same trainer); the shipped model stays the
+  numpy-trained `h2048s005-e120`. A model that will ship from MPS is first checked against its numpy twin.
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 

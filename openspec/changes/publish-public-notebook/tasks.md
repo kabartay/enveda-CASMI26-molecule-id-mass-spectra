@@ -1,7 +1,7 @@
 ## 1. GPU trainer
 
-- [ ] 1.1 `casmi/adapters/fingerprint_torch.py`: same model, loss, sampling and `.npz` output as `fingerprint_model.train`; device auto (cuda, mps, cpu). Verify: `pytest tests/adapters/test_fingerprint_torch.py` (a torch-trained model loads in `FingerprintMLP` and scores the right candidate)
-- [ ] 1.2 Parity: fold models (2048 wide, synthetic 0.05, 120 epochs) trained on MPS; fingerprint-only MRR within 0.02 of the numpy 0.513. Verify: `fp_only_mrr.py` on the disjoint dump
+- [x] 1.1 `casmi/adapters/fingerprint_torch.py`: same model, loss, sampling and `.npz` output as `fingerprint_model.train`; device auto (cuda, mps, cpu). Verify: `pytest tests/adapters/test_fingerprint_torch.py` (a torch-trained model loads in `FingerprintMLP` and scores the right candidate)
+- [x] 1.2 Parity: fold models (2048 wide, synthetic 0.05, 120 epochs) trained on MPS; fingerprint-only MRR within 0.02 of the numpy 0.513. Verify: `fp_only_mrr.py` on the disjoint dump
 
 ## 2. Notebook and datasets
 
