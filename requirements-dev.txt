@@ -1,3 +1,4 @@
 -r requirements.txt
 pytest
 ruff
+torch==2.13.0  # optional: GPU fingerprint training (fingerprint_torch)
