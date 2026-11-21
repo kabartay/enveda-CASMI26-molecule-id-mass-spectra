@@ -346,6 +346,33 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
     the only route to class 3 (structures not in PubChem), which every database channel scores 0 on. GPU only.
   - Their own conclusion: knobs no longer move the board; a new signal is needed (a better candidate generator or a
     reranker that sees something the channels do not). The top teams (0.52-0.55) have no public notebook.
+- 2026-11-21: twelve more public notebooks read as text by reader agents (dmitriigluzdov's pipeline and data
+  notebooks, evgendvorkin, prvsiyan, flexonafft x2, heliosli, baidalinadilzhan, saddamaditya, lucifer19, ozertuu
+  0.492). Older versions of other people's notebooks return 403, so version diffs were impossible; authors' own
+  version tables were read instead. Measured on the LB by their authors (one public run each, noise about 0.004):
+  - Candidate recall dominates: removing PubChem-only candidates (a 105,875,489-structure PubChem tier with
+    precomputed fingerprints and documentation counts, `dmitriigluzdov/casmi26-pubchem-popularity-prior`) cost
+    0.464 -> 0.409. Our pool has no PubChem tier beyond PubChemLite. Their training-structure screen: 17,356 of
+    273,199 training structures in 157-1,159 Da are not in that PubChem tier (a class-3 proxy of about 6.4%).
+  - The public ladder (gluzdov pipeline versions): 0.341 two-ranker blend, 0.366 PubChem search + ICEBERG, 0.373
+    GLACIER, 0.386 deeper PubChem shortlist + documentation prior, 0.401 two-engine RRF, 0.422 GLACIER alone for the
+    final same-formula reorder, 0.440 metric-identity fusion + ICEBERG fallback, 0.455 enriched prior + fold-safe
+    FPNet. Forward simulators: ICEBERG +0.013, GLACIER +0.006 (GPU, budgets 5,400 s and 4,000 s).
+  - Rank 1 is where scores are lost: neural weight on rank 1 0 / 0.5 / 1.0 gave 0.472 / 0.448 / 0.359; a
+    fragment check changing only the leader, run on the pre-neural order, 0.472 -> 0.477; isomer rerankers that
+    reorder rank 1 lost (0.414, 0.460). Priors and neural scores are applied to ranks 2-25 only; rank 1 comes from
+    library evidence or gated promotion (PubChem top-1 if S >= 6 and pop >= 5, or fingerprint margin > 150).
+  - Small, consistent gains: external-library rank-1 overlay at cosine 0.80 (+0.006); in-test network lambda 0.35
+    (+0.004); dedup on the scorer's key with fill from other lists (0.477 -> 0.479); PubChem pool prior
+    pop = ln(1+SIDs) + ln(1+PMIDs) at 0.15 on stored candidates only (+0.010).
+  - Retraining the shared FPNet with own weights lost every time (0.418-0.443 against 0.456); a long-schedule
+    neural model gained offline (0.484 -> 0.718) and lost on the LB (-0.019). Offline panels on np-examples
+    overstate, as found here.
+  - The 0.486 / 0.492 titles carry no score evidence; 231 teams sit at exactly 0.477.
+  Ideas for this entry, ranked: (1) PubChem-tier candidates from the public data dataset (read as data, no code),
+  scored by our fingerprint model; (2) restrict priors and fingerprint scores to ranks 2-25, rank 1 from library
+  evidence; (3) dedup and fill on the metric key; (4) A10 network on the LB; (5) forward simulation is GPU-heavy
+  and needs third-party models: only if the owner rents GPU after (1)-(4) show progress.
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 

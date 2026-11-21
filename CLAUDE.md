@@ -37,8 +37,9 @@ Personal Kaggle entry (not Finkele work). Repository and chat are in English.
 
 - The Mac is shared with a 24/7 pipeline (~3 cores). Check `memory_pressure` before heavy jobs.
 - Never load `train.parquet` whole into pandas; stream it (`ParquetReferenceSource`). One library pass peaks at 4.8 GB.
-- Kaggle GPU quota: the owner allowed its use for this project on 2026-11-21 (30 h a week); still check
-  what other projects have running before starting a GPU session.
+- Kaggle GPU quota: the owner allowed its use for this project on 2026-11-21 (30 h a week). Use it wisely:
+  GPU only for steps that need it (training, forward models), CPU for the rest; check what other projects have
+  running first. If GPU work shows good progress, the owner may rent a GPU: ask, with the measured gain.
 
 ## Git
 
