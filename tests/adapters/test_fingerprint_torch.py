@@ -1,6 +1,13 @@
-"""Torch fingerprint trainer: same numbers as the numpy trainer without dropout, and a usable model."""
+"""Torch fingerprint trainer: same numbers as the numpy trainer without dropout, and a usable model.
+
+torch and LightGBM bundle different OpenMP runtimes; loaded in one process on macOS they crash (torch first) or
+hang (LightGBM first). These tests therefore run only in their own process: `tests/test_torch_isolated.py` starts
+it with CASMI_TORCH_TESTS=1. The pipeline never mixes them (each step is its own `python -m casmi` command).
+"""
 
 from __future__ import annotations
+
+import os
 
 import numpy as np
 import pytest
@@ -8,6 +15,8 @@ from scipy.sparse import csr_matrix
 
 from casmi.adapters import fingerprint_model as fm
 
+if os.environ.get("CASMI_TORCH_TESTS") != "1":
+    pytest.skip("run in its own process by tests/test_torch_isolated.py", allow_module_level=True)
 torch = pytest.importorskip("torch")
 from casmi.adapters import fingerprint_torch as ft  # noqa: E402
 
