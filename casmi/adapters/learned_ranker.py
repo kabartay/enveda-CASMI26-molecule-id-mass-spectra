@@ -14,13 +14,16 @@ from __future__ import annotations
 import json
 from collections.abc import Collection, Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-import lightgbm as lgb
 import numpy as np
 import polars as pl
 
 from casmi.domain.candidates import MAX_RANK, Candidate, top_k
 from casmi.domain.spectrum import MoleculeQuery
+
+if TYPE_CHECKING:  # imported where used: LightGBM's OpenMP runtime must not meet torch's in one process
+    import lightgbm as lgb
 
 BASE_FEATURES = (
     "score",
@@ -129,6 +132,8 @@ def train(
 
     ``drop`` leaves base features out (see ``feature_names``); the models remember the columns they use.
     """
+    import lightgbm as lgb
+
     names = feature_names(drop)
     x, y, groups = _grouped(rows, names)
     data = lgb.Dataset(x, y, group=groups, feature_name=names, free_raw_data=False)
@@ -207,6 +212,8 @@ def load(directory: str | Path) -> list[lgb.Booster]:
         raise ValueError(
             f"{directory} uses features this code does not compute: {sorted(set(names) - set(feature_names()))}"
         )
+    import lightgbm as lgb
+
     models = [lgb.Booster(model_file=str(p)) for p in sorted(directory.glob("model_*.txt"))]
     if any(m.feature_name() != names for m in models):
         raise ValueError(f"{directory}: a model's features differ from features.json")
