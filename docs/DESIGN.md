@@ -323,6 +323,29 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   gains: ADOPT. Class1 0.877 -> 0.890, disjoint 0.735 -> 0.751: class 1 does not lose. Saved as ranker-noprior-fp2;
   the `full` model (120 epochs, 1,124 s, 44 MB) ships as `fp_models/h2048s005-e120.npz`. Prepared as kernel v8.
   The sigmoid in training overflows for large negative logits (a RuntimeWarning; the result, 0, is correct).
+- 2026-11-21: public notebooks read again, as text (none executed): `sachchidanandadaki/casmi26` (a 0.495 fork with a
+  log of 170 submissions), `inversion/casmi-denovo-tutorial-notebook` (the host's de novo tutorial); the haideptry and
+  alexchilton notebooks were read on 2026-11-17. Board on 2026-11-21: leader 0.552, top 20 all above 0.508.
+  - Licences, corrected: rule 5.a.3 lets a winning solution use input data or pretrained models with an incompatible
+    licence without open-sourcing them, and section 6 allows public external data free to all. So the shared CC BY-NC-SA
+    asset collection (`dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets`: FPNet, LightGBM rankers, ICEBERG,
+    GLACIER, DreaMS, candidate sets from train, COCONUT, PubChem, ChEBI, LIPID MAPS, PubChemLite) does not cost prize
+    eligibility, as earlier assumed. Its notebooks need a GPU T4 (the Kaggle GPU quota here belongs to fintfm).
+  - How 0.495 was reached: 44 steps, 34 of them copies of newer public notebooks; own changes gave at most +0.006. Of
+    60 one-knob arms, 4 gained more than +0.002, 34 lost. Gains: external-library rank-1 overlay at cosine 0.80
+    (+0.006), in-test neighbour network at lambda 0.35 (+0.004), neural score on ranks 2-25 only with weights 0.25 /
+    0.75 (+0.004), fusing two different pipelines' lists (+0.029, +0.007 early on). Losses: any neural weight that
+    reaches rank 1 (-0.020 to -0.047); retraining FPNet with own weights (-0.007 to -0.024 against the shared
+    weights); turning the PubChem documentation prior off (-0.035).
+  - The documentation prior: the asset author reports that among PubChem structures of one mass the answer is the
+    best-documented one for 66% of panel natural products, and the shared pipeline applies it to ranks 2-25 only,
+    with rank 1 held by library or fragment evidence. Our v3 put fame features into a ranker that also decides rank
+    1, and lost on the LB; the shared pipeline's use differs in exactly that. Untested here: prior on ranks 2-25.
+  - The de novo tutorial: a transformer (peak embedder and spectrum encoder, BPE SMILES decoder) trained about 22 min
+    on 200k spectra on a T4, sampling 25 SMILES per spectrum, pooled per molecule and deduplicated on InChIKey14. It is
+    the only route to class 3 (structures not in PubChem), which every database channel scores 0 on. GPU only.
+  - Their own conclusion: knobs no longer move the board; a new signal is needed (a better candidate generator or a
+    reranker that sees something the channels do not). The top teams (0.52-0.55) have no public notebook.
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 
