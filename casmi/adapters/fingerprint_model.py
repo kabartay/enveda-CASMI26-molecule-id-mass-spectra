@@ -168,6 +168,47 @@ def _bce(z: np.ndarray, y: np.ndarray) -> float:
     return float(np.mean(np.maximum(z, 0) - z * y + np.log1p(np.exp(-np.abs(z)))))
 
 
+class Sampler:
+    """Which spectra a model trains on: the structures outside ``exclude_fold``, one spectrum each per epoch.
+
+    Shared by the numpy and torch trainers so both see the same samples for the same seed. Structures that only
+    enveda-180 holds are kept with probability ``config.synthetic_rate`` per epoch.
+    """
+
+    def __init__(self, data: TrainingData, exclude_fold: int | None, config: TrainConfig) -> None:
+        self.data, self.exclude_fold, self.config = data, exclude_fold, config
+        self.keep = np.ones(len(data.keys), dtype=bool)
+        if exclude_fold is not None:
+            self.keep = np.array([fold_of(k) != exclude_fold for k in data.keys])
+        rows = np.nonzero(self.keep[data.structure])[0]
+        self.order = rows[np.argsort(data.structure[rows], kind="stable")]
+        self.sids, self.starts, self.counts = np.unique(
+            data.structure[self.order], return_index=True, return_counts=True
+        )
+
+    def epoch(self, rng: np.random.Generator) -> np.ndarray:
+        """Shuffled spectrum rows of one epoch (draws from ``rng`` in a fixed order)."""
+        synthetic = self.data.synthetic_only[self.sids]
+        take = rng.random(self.sids.size) >= np.where(synthetic, 1.0 - self.config.synthetic_rate, 0.0)
+        picks = self.order[self.starts[take] + (rng.random(take.sum()) * self.counts[take]).astype(np.int64)]
+        rng.shuffle(picks)
+        return picks
+
+    def held_out(self) -> np.ndarray | None:
+        """Up to ``VAL_SPECTRA`` spectra of the excluded fold's non-synthetic structures (own generator)."""
+        if self.exclude_fold is None:
+            return None
+        d = self.data
+        held = np.nonzero(~self.keep[d.structure] & ~d.synthetic_only[d.structure])[0]
+        return np.sort(np.random.default_rng(self.config.seed + 1).permutation(held)[:VAL_SPECTRA])
+
+    def batch(self, rows: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Dense features and fingerprint bits of spectrum ``rows``."""
+        d = self.data
+        y = np.unpackbits(d.fingerprints[d.structure[rows]], axis=1)[:, :N_BITS].astype(np.float32)
+        return d.x[rows].toarray(), y
+
+
 def train(
     data: TrainingData,
     exclude_fold: int | None,
@@ -182,18 +223,10 @@ def train(
     dropout): the held-out curve that shows overfitting, which the training loss cannot.
     """
     rng = np.random.default_rng(config.seed)
-    keep_structure = np.ones(len(data.keys), dtype=bool)
-    if exclude_fold is not None:
-        keep_structure = np.array([fold_of(k) != exclude_fold for k in data.keys])
-    rows = np.nonzero(keep_structure[data.structure])[0]
-    val = None
-    if exclude_fold is not None:  # own generator, so the training sample sequence is unchanged
-        held = np.nonzero(~keep_structure[data.structure] & ~data.synthetic_only[data.structure])[0]
-        val = np.sort(np.random.default_rng(config.seed + 1).permutation(held)[:VAL_SPECTRA])
-        x_val = data.x[val].toarray()
-        y_val = np.unpackbits(data.fingerprints[data.structure[val]], axis=1)[:, :N_BITS].astype(np.float32)
-    order = rows[np.argsort(data.structure[rows], kind="stable")]
-    sids, starts, counts = np.unique(data.structure[order], return_index=True, return_counts=True)
+    sampler = Sampler(data, exclude_fold, config)
+    val = sampler.held_out()
+    if val is not None:
+        x_val, y_val = sampler.batch(val)
     model = FingerprintMLP.init(data.x.shape[1], config.hidden, config.seed)
     params = [*model.w, *model.b]
     m = [np.zeros_like(p) for p in params]
@@ -201,14 +234,10 @@ def train(
     step = 0
     for epoch in range(config.epochs):
         began = time.time()
-        take = rng.random(sids.size) >= np.where(data.synthetic_only[sids], 1.0 - config.synthetic_rate, 0.0)
-        picks = order[starts[take] + (rng.random(take.sum()) * counts[take]).astype(np.int64)]
-        rng.shuffle(picks)
+        picks = sampler.epoch(rng)
         losses = []
         for lo in range(0, picks.size, config.batch):
-            batch = picks[lo : lo + config.batch]
-            x = data.x[batch].toarray()
-            y = np.unpackbits(data.fingerprints[data.structure[batch]], axis=1)[:, :N_BITS].astype(np.float32)
+            x, y = sampler.batch(picks[lo : lo + config.batch])
             grads, loss = _gradients(model, x, y, config.dropout, rng)
             losses.append(loss)
             step += 1

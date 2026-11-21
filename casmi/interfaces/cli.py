@@ -556,9 +556,13 @@ def cmd_train_fingerprint(args: argparse.Namespace) -> int:
                 (args.out / f"e{epoch}").mkdir(exist_ok=True)
                 model.save(args.out / f"e{epoch}" / file)
 
-        model = fingerprint_model.train(
-            data, exclude, config, log=lambda line: print(line, flush=True), on_epoch=checkpoint
-        )
+        log = lambda line: print(line, flush=True)  # noqa: E731
+        if args.trainer == "numpy":
+            model = fingerprint_model.train(data, exclude, config, log=log, on_epoch=checkpoint)
+        else:  # torch on cuda, mps or cpu; same model format
+            from casmi.adapters import fingerprint_torch
+
+            model = fingerprint_torch.train(data, exclude, config, log=log, on_epoch=checkpoint, device=args.trainer)
         model.save(args.out / file)
         print(f"model {name}: {time.time() - began:.0f} s", flush=True)
     print(f"total {time.time() - start:.0f} s, peak RSS {peak_rss_gb():.1f} GB")
@@ -764,6 +768,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--checkpoint", type=int, action="append", help="also save the models after this epoch in eN/")
     p.add_argument("--hidden", type=int, nargs="+", default=list(fingerprint_model.TrainConfig().hidden))
     p.add_argument("--synthetic-rate", type=float, default=fingerprint_model.TrainConfig().synthetic_rate)
+    p.add_argument(
+        "--trainer",
+        default="numpy",
+        choices=["numpy", "auto", "cuda", "mps", "cpu"],
+        help="numpy (reference, CPU) or torch on a device; auto picks cuda, then mps, then cpu",
+    )
     p.set_defaults(func=cmd_train_fingerprint)
 
     p = sub.add_parser("compare", help="adoption rule on two saved runs")
