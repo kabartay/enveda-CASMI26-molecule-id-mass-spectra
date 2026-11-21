@@ -37,7 +37,8 @@ Personal Kaggle entry (not Finkele work). Repository and chat are in English.
 
 - The Mac is shared with a 24/7 pipeline (~3 cores). Check `memory_pressure` before heavy jobs.
 - Never load `train.parquet` whole into pandas; stream it (`ParquetReferenceSource`). One library pass peaks at 4.8 GB.
-- Kaggle GPU quota belongs to fintfm: do not use it here unless the owner says so.
+- Kaggle GPU quota: the owner allowed its use for this project on 2026-11-21 (30 h a week); still check
+  what other projects have running before starting a GPU session.
 
 ## Git
 
@@ -45,4 +46,8 @@ Personal Kaggle entry (not Finkele work). Repository and chat are in English.
 - Remote: github.com/kabartay/enveda-CASMI26-molecule-id-mass-spectra, PRIVATE with no collaborators until
   the competition ends (rules forbid private code sharing outside a team); the owner makes it public later.
   Before it goes public, check that nothing derived from the competition data is tracked.
+- Public notebook (owner, 2026-11-21): the `casmi` code (MIT) and the clean external caches (COCONUT CC0,
+  PubChemLite CC BY 4.0, permissive MassBank records) may be published for a public Kaggle notebook (public
+  sharing is allowed by the rules). Models trained on competition data (rankers, fingerprint models) are not
+  uploaded publicly; the public notebook trains them inside its run. The GitHub repo itself stays private.
 - Code licence: MIT (`LICENSE`), as the competition requires of winning code.
