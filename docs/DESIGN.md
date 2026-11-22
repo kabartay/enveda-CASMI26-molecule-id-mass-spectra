@@ -440,6 +440,8 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   2.6 GB), predict 3,134 s, check 2 s; 5,282 s (88 min) in all. Against the local run on the visible test: rank 1
   identical for 400 of 400 molecules, 395 lists identical, the other 5 reorder lower ranks with the same candidates.
   The owner submitted it from the Kaggle page (submission 58701248, 04:10 UTC): this is v8.
+  v8 public LB 0.289 (MEASURED), against 0.290 for v5: the new A5 model (+0.014 offline, CI +0.001 to +0.027)
+  moves nothing on the LB (-0.001, under one molecule). The published models stay (no re-upload for noise).
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 

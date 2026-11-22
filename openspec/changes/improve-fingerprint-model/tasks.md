@@ -11,7 +11,7 @@
 ## 3. Pipeline
 
 - [x] 3.1 Best model as a ranker feature and as a weighted score after the ranker; class 1 must not lose (adoption rule on the class1 dump). Verify: `casmi compare` (as a ranker feature in v5's pipeline: mixed 0.806 -> 0.821, CI +0.001 to +0.027, every fold; class1 0.877 -> 0.890. The weighted-score variant is left for after the LB result)
-- [ ] 3.2 Kaggle run and owner-approved submission of the best variant; record public LB
+- [x] 3.2 Kaggle run and owner-approved submission of the best variant; record public LB
 
 ## 4. Documentation
 

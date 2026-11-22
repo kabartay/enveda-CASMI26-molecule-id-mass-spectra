@@ -64,7 +64,7 @@ def notebook(text: str) -> dict:
 
 
 def main(user: str, out_dir: str = "build/kaggle-public/notebook") -> None:
-    """Write ``casmi_public.ipynb`` and ``kernel-metadata.json`` (private until the owner makes it public)."""
+    """Write ``casmi_public.ipynb`` and ``kernel-metadata.json`` (public: owner approval 2026-11-22)."""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     (out / "casmi_public.ipynb").write_text(json.dumps(notebook(SOURCE.read_text()), indent=1) + "\n")
@@ -74,7 +74,7 @@ def main(user: str, out_dir: str = "build/kaggle-public/notebook") -> None:
         "code_file": "casmi_public.ipynb",
         "language": "python",
         "kernel_type": "notebook",
-        "is_private": True,
+        "is_private": False,  # owner approved making it public, 2026-11-22
         "enable_gpu": False,
         "enable_internet": False,
         "competition_sources": ["enveda-CASMI26-molecule-id-mass-spectra"],

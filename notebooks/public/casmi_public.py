@@ -29,9 +29,9 @@
 # %% [markdown]
 # ## Where this stands
 #
-# - **Score.** This pipeline with an earlier fingerprint model scored **0.290** on the public LB. SCORE: this
-#   notebook's own public LB is added after its first Kaggle run. Public notebooks are at 0.495-0.498 and the top of
-#   the board above 0.55, so this is not a top-scoring notebook.
+# - **Score.** This notebook scores **0.289** on the public LB. The same pipeline with an earlier, weaker fingerprint
+#   model scored 0.290. Public notebooks are at 0.495-0.498 and the top of the board above 0.55, so this is not a
+#   top-scoring notebook.
 # - **What it is instead.** A pipeline written from scratch that runs on CPU, built from the competition data inside
 #   the run, with every component measured on the same check before it was kept. The findings below cost us
 #   submissions; they may save you some.
@@ -97,7 +97,9 @@
 #   epoch 120: the bit probabilities grow overconfident, but the order of candidates still improves. We stopped on
 #   the ranking measure at checkpoints, not on the loss. Past 150 epochs it overfits (300: 0.478).
 # - In the full pipeline, as one ranker feature, the 120-epoch model raised the mixed check from 0.806 to 0.821
-#   (+0.014, CI +0.001 to +0.027, every fold gains). The model shipped here is that one.
+#   (+0.014, CI +0.001 to +0.027, every fold gains). On the public LB it moved nothing: 0.290 with the old model,
+#   0.289 with this one. A better fingerprint model, by every offline measure, is one more case of Finding 1. The
+#   model shipped here is the new one.
 # - Training on an Apple M3 Max GPU (MPS) took 31 min for five fold models against about 90 min on CPU, and scored
 #   0.493 against 0.513 at 120 epochs, lower on 4 of 5 folds: compare variants on one trainer.
 
