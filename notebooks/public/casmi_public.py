@@ -1,5 +1,5 @@
 # %% [markdown]
-# # CASMI 2026: library search, a candidate pool and a learned ranker on CPU
+# # CASMI 2026 from scratch on CPU: a learned ranker, and what the leaderboard taught us
 #
 # This notebook writes a full submission on Kaggle's CPU, offline. It builds everything that comes from the
 # competition data inside the run, and loads only two small models trained beforehand.

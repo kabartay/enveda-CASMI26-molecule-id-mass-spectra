@@ -15,7 +15,8 @@ import sys
 from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parents[2] / "notebooks" / "public" / "casmi_public.py"
-SLUG = "casmi26-public-cpu-pipeline"
+TITLE = "CASMI26 | CPU Pipeline from Scratch + LB Lessons"  # Kaggle allows 5-50 characters
+SLUG = "casmi26-cpu-pipeline-from-scratch-lb-lessons"  # Kaggle's slug of TITLE
 
 
 def cells(text: str) -> list[dict]:
@@ -69,7 +70,7 @@ def main(user: str, out_dir: str = "build/kaggle-public/notebook") -> None:
     (out / "casmi_public.ipynb").write_text(json.dumps(notebook(SOURCE.read_text()), indent=1) + "\n")
     meta = {
         "id": f"{user}/{SLUG}",
-        "title": SLUG,
+        "title": TITLE,
         "code_file": "casmi_public.ipynb",
         "language": "python",
         "kernel_type": "notebook",
