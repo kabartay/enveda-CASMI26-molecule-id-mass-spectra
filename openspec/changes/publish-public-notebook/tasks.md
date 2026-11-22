@@ -5,7 +5,7 @@
 
 ## 2. Notebook and datasets
 
-- [ ] 2.1 `notebooks/public/` script: competition data in, caches built in the run, predict with the published models, check-submission; time per step logged. Verify: local run on the visible test
+- [x] 2.1 `notebooks/public/` script: competition data in, caches built in the run, predict with the published models, check-submission; time per step logged. Verify: local run on the visible test
 - [x] 2.2 Three public datasets staged by a package script: code (MIT), external caches (CC0 / CC BY / CC BY-SA, with attribution text), models (CC BY-NC 4.0, with attribution to the competition data). No raw competition data, no cache built from it. Verify: file list reviewed against CLAUDE.md
 
 ## 3. Write-up

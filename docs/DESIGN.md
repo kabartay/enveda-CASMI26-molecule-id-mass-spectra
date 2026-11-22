@@ -430,6 +430,12 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
     on raw Tanimoto offline: offline fingerprint quality does not predict the board, as for our features.
   - Run-to-run noise of the same code about 0.002 there (time guards skip optional stages).
   - Older tail rescues: 3-slot rescue 0.468 -> 0.468 and 0.477 -> 0.471; wider rescue -0.009.
+- 2026-11-22: public notebook, local run on the visible test against the staged public datasets
+  (`run_public_local.sh`, 6 workers, MEASURED): setup 2 s, structure keys 277 s, library index 98 s (peak RSS 5.6 GB),
+  predict 1,311 s, check 1 s; 1,689 s in all; `check-submission` OK, 400 molecules. Datasets casmi-public-code /
+  -extra / -models uploaded public (owner approval 2026-11-22); notebook pushed private as
+  `muhakabartay/casmi26-why-your-cv-lies-cpu-only-pipeline` v1. Owner: its output is submitted as v8 (same
+  pipeline and models as the prepared kernel v8), and the notebook goes public after its score is filled in.
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 
