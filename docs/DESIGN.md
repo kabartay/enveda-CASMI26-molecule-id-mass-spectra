@@ -436,6 +436,10 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   -extra / -models uploaded public (owner approval 2026-11-22); notebook pushed private as
   `muhakabartay/casmi26-why-your-cv-lies-cpu-only-pipeline` v1. Owner: its output is submitted as v8 (same
   pipeline and models as the prepared kernel v8), and the notebook goes public after its score is filled in.
+  Kaggle commit run of v1 (4 CPUs, MEASURED): setup 19 s, structure keys 1,910 s, library index 218 s (peak RSS
+  2.6 GB), predict 3,134 s, check 2 s; 5,282 s (88 min) in all. Against the local run on the visible test: rank 1
+  identical for 400 of 400 molecules, 395 lists identical, the other 5 reorder lower ranks with the same candidates.
+  The owner submitted it from the Kaggle page (submission 58701248, 04:10 UTC): this is v8.
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 
