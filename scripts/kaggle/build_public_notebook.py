@@ -15,8 +15,8 @@ import sys
 from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parents[2] / "notebooks" / "public" / "casmi_public.py"
-TITLE = "CASMI26 | CPU Pipeline from Scratch + LB Lessons"  # Kaggle allows 5-50 characters
-SLUG = "casmi26-cpu-pipeline-from-scratch-lb-lessons"  # Kaggle's slug of TITLE
+TITLE = "🧪 CASMI26 | Why Your CV Lies + CPU-Only Pipeline"  # Kaggle allows 5-50 characters
+SLUG = "casmi26-why-your-cv-lies-cpu-only-pipeline"  # Kaggle's slug of TITLE
 
 
 def cells(text: str) -> list[dict]:
