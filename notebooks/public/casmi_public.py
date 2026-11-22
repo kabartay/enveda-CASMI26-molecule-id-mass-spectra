@@ -23,12 +23,83 @@
 # | `casmi-public-extra` | COCONUT keys, slim PubChemLite, MassBank index (permissive records) | CC BY-SA 4.0 |
 # | `casmi-public-models` | LightGBM ranker and fingerprint MLP, trained on the competition data | CC BY-NC 4.0 |
 #
-# Sources and licences of the external data: `ATTRIBUTION.md` in `casmi-public-extra`. No competition data and
-# no cache derived from it is uploaded anywhere: the structure keys and the library index
-# are built below, in the run.
+# Sources and licences of the external data: `ATTRIBUTION.md` in `casmi-public-extra`. No competition data and no
+# cache derived from it is uploaded anywhere: the structure keys and the library index are built below, in the run.
+
+# %% [markdown]
+# ## Where this stands
 #
-# FINDINGS: written in publish-public-notebook task 3.1, every number with its source in the repository's decision
-# log. This line is replaced before the notebook is made public.
+# - **Score.** This pipeline with an earlier fingerprint model scored **0.290** on the public LB. SCORE: this
+#   notebook's own public LB is added after its first Kaggle run. Public notebooks are at 0.495-0.498 and the top of
+#   the board above 0.55, so this is not a top-scoring notebook.
+# - **What it is instead.** A pipeline written from scratch that runs on CPU, built from the competition data inside
+#   the run, with every component measured on the same check before it was kept. The findings below cost us
+#   submissions; they may save you some.
+# - **Known gaps.** No PubChem-scale candidate tier (PubChemLite only: 469,602 structures), no forward simulation
+#   (ICEBERG, GLACIER), and the ranker may change rank 1, which public notebooks report as costly. These are where
+#   the distance to 0.49 most likely is.
+#
+# All numbers below are our own measurements. "Offline" means our check: 250 queries whose structure also has
+# spectra from another library in the training data ("class 1"), and 250 queries whose structure is hidden from the
+# library altogether ("disjoint"), five structure-disjoint folds, MRR@25 on the metric key.
+
+# %% [markdown]
+# ## Finding 1: offline and LB move in opposite directions on "known natural product" features
+#
+# | Kernel | Ranker change | Offline (mixed check) | Public LB |
+# |---|---|---|---|
+# | v3 | with prior features (PubChem popularity, COCONUT entries, annotation level) | 0.904 | 0.219 |
+# | v4 | the same ranker without them | 0.806 | 0.289 |
+# | v6 | also shared tie ranks, no COCONUT membership or NP-likeness, 300 pool candidates | 0.687 | 0.272 |
+# | v7 | v6 with COCONUT membership and NP-likeness back | 0.725 | 0.245 |
+#
+# Every feature that says "this is a studied, catalogued compound" gained offline and lost on the LB. The reason is
+# in the check itself: every structure in the training data has public spectra, so it is a studied compound. Among
+# zero-spectra candidates in our pool, the answer is in COCONUT for 99.6% of queries against 55.5% of the other
+# candidates, and in PubChemLite for 92% against 27%. A test answer with no public spectra lacks exactly these marks.
+# No subset or weighting of the training data reproduced the LB order. So we kept two judges: the offline check for
+# library-matchable molecules, the LB for everything else.
+#
+# Caution: the public split is about 125 molecules, so one molecule moving from rank 2 to rank 1 is worth about
+# 0.004, and a 0.027 drop is a handful of molecules.
+
+# %% [markdown]
+# ## Finding 2: a tie leak in rank features
+#
+# The ranker sees each channel's score and its rank within the molecule's list. With ordinal ranking, ties are
+# broken by row order, and row order is the pipeline's score order, prior included. A channel that is constant
+# within a list (a fingerprint score of 0 when no model ran, a library cosine of 0 for every pool candidate) then
+# passes the prior to the ranker through its rank. A ranker trained without the prior still put 7.7% of its gain on
+# such a rank. Giving tied rows a shared rank closed it: the disjoint check fell from 0.742 to 0.590, so 0.15 of
+# that score came through the ties.
+#
+# The ranker shipped here still uses ordinal ties (stored in `ranker.json`). The LB run with shared ties (v6)
+# changed four things at once and lost 0.018, so shared ties alone are untested on the LB. If you build rank
+# features, decide on ties deliberately and use the same rule in training and prediction.
+
+# %% [markdown]
+# ## Finding 3: the fingerprint network: width beats epochs, and held-out loss is the wrong stopping rule
+#
+# The network maps a binned spectrum to 2,048 Morgan bits. Measured as fingerprint-only MRR (the answer's rank
+# among the disjoint check's pool candidates by the fingerprint score alone):
+#
+# | Hidden layers | Synthetic-only structures kept per epoch | 20 epochs | 60 epochs | 120 epochs | 300 epochs |
+# |---|---|---|---|---|---|
+# | 1,024 x 1,024 | 20% | 0.365 | 0.413 | 0.414 | not run |
+# | 2,048 x 2,048 | 20% | 0.421 | 0.467 | not run | not run |
+# | 2,048 x 2,048 | 5% | not run | 0.503 | **0.513** | 0.478 |
+#
+# - Width gained +0.054 at 60 epochs (95% CI +0.027 to +0.082, every fold); more epochs on the narrow model gained
+#   nothing after 60.
+# - Keeping fewer synthetic-only structures (training structures with no other spectra) per epoch helped the wide
+#   model.
+# - The held-out binary cross-entropy was lowest at epochs 27-30 and rose after, while the ranking kept improving to
+#   epoch 120: the bit probabilities grow overconfident, but the order of candidates still improves. We stopped on
+#   the ranking measure at checkpoints, not on the loss. Past 150 epochs it overfits (300: 0.478).
+# - In the full pipeline, as one ranker feature, the 120-epoch model raised the mixed check from 0.806 to 0.821
+#   (+0.014, CI +0.001 to +0.027, every fold gains). The model shipped here is that one.
+# - Training on an Apple M3 Max GPU (MPS) took 31 min for five fold models against about 90 min on CPU, and scored
+#   0.493 against 0.513 at 120 epochs, lower on 4 of 5 folds: compare variants on one trainer.
 
 # %%
 import glob

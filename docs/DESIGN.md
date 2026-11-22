@@ -382,6 +382,54 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   difference is the dropout masks (torch's generator), and the 1-epoch test at dropout 0 matches numpy to 1e-4.
   Decision: MPS for sweeps and comparisons (each arm on the same trainer); the shipped model stays the
   numpy-trained `h2048s005-e120`. A model that will ship from MPS is first checked against its numpy twin.
+- 2026-11-22: public notebooks read as text (none executed), by reader agents: goodpjw2008 "Stack + APRIOR + UNIQ"
+  (0.498), its two re-wrappings ozertuu "Dual-Neural & Physical Isomer" and alexchilton "What moved the board: 66
+  arms" (same code, relabelled; alexchilton adds its submission log), sachchidanandadaki/casmi26 again (changed since
+  2026-11-21: one unscored rule added), hananfish "LOTUS verify", prvsiyan "forward simulators CPU check". Authors'
+  own LB numbers (one public run each, noise about 0.004 = one molecule from rank 2 to 1 on about 125 molecules):
+  - APRIOR, the one new gain (0.495 -> 0.498): one LightGBM classifier per adduct ([M+H]+, [M-H]-, [M+CH2O2-H]-,
+    [M+Na]+; 300 trees, 60,000 sampled enveda-180 molecules of 182,941; features Morgan counts r2 1,024 bits, 22
+    acid/base SMARTS counts, 11 RDKit descriptors; held-out ROC AUC 0.946 / 0.903 / 0.824 / 0.751) predicts which
+    adducts a structure is recorded with. Candidate score ll = sum y ln p + (1-y) ln(1-p) over the molecule's
+    observed adducts, p clipped to [0.001, 0.999]; list order -1.5 ln(rank) + 0.5 ll on ranks 2-25 only. The same
+    prior allowed to change rank 1: 0.459 (-0.036), although it gained offline (+0.0024, 16 right and 6 wrong
+    rank-1 changes). CPU only and trained on train.parquet: it transfers here, as a ranker feature or a 2-25 reorder.
+  - UNIQ (one structure per test molecule; a rank-1 structure claimed by several molecules stays with the one whose
+    spectra best match its training spectra, cosine >= 0.60 and a lead >= 0.05): 0.495 -> 0.495, no gain.
+  - External-library overlay: switched off 0.488 against 0.495 on (worth +0.007); TAU 0.85 -> 0.80 +0.006; the
+    offline panel preferred 0.85 by 0.018 while the board preferred 0.80: the panel is not a ruler for it.
+  - The 66 one-knob arms: 4 gained more than +0.002, 22 tied, 38 fell; largest gain +0.006, largest loss -0.047.
+    Every cross-channel top-2 swap lowered their offline holdout (base 0.7286; -0.018 to -0.030).
+  - Visible test vs training: 369 of 400 visible test molecules match a train.parquet spectrum at cosine >= 0.995
+    (alexchilton). The visible test is therefore mostly library-matchable; the hidden test that scores is not
+    (our v2 library search alone: 0.142).
+  - Refuted-leader rule (sachchidanandadaki, R35): demote a training-structure leader whose own training spectra
+    match the query below cosine 0.35, promote the first unrefuted candidate of ranks 2-5. Unscored.
+  - LOTUS (hananfish): LOTUS structures only set an NP flag in the 2-25 prior and fill empty slots at the tail
+    (15 ppm, after PubChem). No score reported. The candidate dataset's licence is not stated (LOTUS upstream CC0).
+  - Forward simulators on CPU (prvsiyan): ms-pred (MIT) with MassSpecGym-trained ICEBERG and GLACIER checkpoints and
+    a runner; the notebook has no saved outputs, so CPU feasibility and timing are not shown.
+  - Licences stated by the 0.498 authors: GNPS extlib, FR 3-25 set, v4g assets, MassBank-harmonised library CC BY-NC-SA
+    4.0; models trained on competition data CC BY-NC 4.0; takumuhata extlib CC0.
+  Transfer ranking for this entry: (1) external-library rank-1 overlay at cosine 0.80 with >= 4 matched peaks and a
+  10 ppm + 0.002 Da precursor gate (+0.006 to +0.007, our MassBank index is smaller than their GNPS one); (2) every
+  prior and the fingerprint score on ranks 2-25 only, rank 1 from library evidence (+0.004; moving rank 1 costs
+  0.020-0.047); (3) APRIOR (+0.003, CPU); (4) network lambda 0.35 (+0.004).
+  Same day, three more: k3rn3l "v610 fpnet" (the 0.495 notebook plus a last cell: a SpecMol transformer predicting
+  a 10,226-bit fingerprint, Tanimoto to each candidate, re-sort by z(-ln rank) + 0.60 z(Tanimoto) with rank 1
+  locked; no score), dennis6886 (titled 0.468 but in fact another copy of the 0.498 APRIOR notebook), huichieh
+  "gated tail candidates" (0.487 base; up to 3 outsiders that are same-formula isomers of the leader may take
+  ranks 23-25 on low-confidence molecules; no score). New facts from them:
+  - APRIOR offline: -0.0008 on held-out (n=1,478), +0.0023 on NP examples (n=227); its 0.498 against 0.495 is
+    +0.003, under one molecule. Its gap is over-confident (a gap of 4 right about 80% of the time).
+  - Test composition (D cell 45): the visible test keeps about 3.0 spectra per molecule against 6.3 in training;
+    [M+H]+-only molecules are 64.5% of the test against 55.4% of training; test molecules come from the same
+    timsTOF campaign as enveda-180. In a commit run the visible molecules are copies of training spectra, so every
+    leader has library match 1.0: a local or commit run on the visible test checks mechanics, never the score.
+  - Retrained fingerprint networks lost on the board (0.418-0.443 against 0.456, seven swaps) although 26.5% better
+    on raw Tanimoto offline: offline fingerprint quality does not predict the board, as for our features.
+  - Run-to-run noise of the same code about 0.002 there (time guards skip optional stages).
+  - Older tail rescues: 3-slot rescue 0.468 -> 0.468 and 0.477 -> 0.471; wider rescue -0.009.
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 
