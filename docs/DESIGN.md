@@ -442,6 +442,10 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   The owner submitted it from the Kaggle page (submission 58701248, 04:10 UTC): this is v8.
   v8 public LB 0.289 (MEASURED), against 0.290 for v5: the new A5 model (+0.014 offline, CI +0.001 to +0.027)
   moves nothing on the LB (-0.001, under one molecule). The published models stay (no re-upload for noise).
+  v2 (text only: score filled in) pushed public at 14:39 UTC after 46 tries against the 5-session CPU limit.
+  Its run (MEASURED): 6,485 s (108 min, slower Kaggle machine; same code), check OK for 400 molecules. Against the
+  local run: rank 1 identical for 400 of 400, 395 lists identical, 4 reorder ranks 4-22, 1 swaps one candidate.
+  Notebook and the three datasets open without login (HTTP 200).
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 
