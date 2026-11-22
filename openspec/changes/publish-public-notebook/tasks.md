@@ -15,4 +15,4 @@
 ## 4. Run and publish
 
 - [x] 4.1 Kaggle CPU run of the notebook as it will be published; owner-approved submission; public LB recorded
-- [ ] 4.2 Owner approval, then datasets and notebook made public
+- [x] 4.2 Owner approval, then datasets and notebook made public
