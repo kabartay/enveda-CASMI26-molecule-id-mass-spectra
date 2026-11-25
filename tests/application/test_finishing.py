@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from casmi.application.finishing import TailPriorRanker, Variant, by_order, parse_variant
+from casmi.application.finishing import DemoteKeys, TailPriorRanker, Variant, by_order, parse_variant
 from casmi.domain.candidates import Candidate, top_k
 from casmi.domain.spectrum import MoleculeQuery, Spectrum
 
@@ -51,9 +51,14 @@ def test_variant_chain_pins_then_reorders_tail() -> None:
     assert ranked[1].key == "D"
 
 
+def test_demote_moves_keys_last_rank_one_included() -> None:
+    ranked = top_k(DemoteKeys(frozenset({"A", "C"})).rank(QUERY, _cands()))
+    assert [c.key for c in ranked] == ["B", "D", "E", "A", "C"]
+
+
 def test_parse_variant() -> None:
-    v = parse_variant("lead:tau=0.8:tail=0.15:feat=tier_popularity:lam=0.35")
-    assert v == Variant("lead", 0.8, 0.15, "tier_popularity", 0.35)
+    v = parse_variant("lead:tau=0.8:tail=0.15:feat=tier_popularity:lam=0.35:e180=1")
+    assert v == Variant("lead", 0.8, 0.15, "tier_popularity", 0.35, True)
     assert parse_variant("base") == Variant("base")
 
 

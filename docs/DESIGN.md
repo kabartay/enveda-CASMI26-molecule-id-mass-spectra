@@ -477,6 +477,16 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
     solution provides the training script and the permitted data to reproduce them; the user stays responsible.
   - Kaggle scores only `submission.csv`, so one run gives one submission; notebooks commit fast on the visible test
     and run the full pipeline only in the scoring rerun.
+  - External libraries: the knowledge-table card says train already holds 99.4% of eligible public MassBank, MoNA, GNPS
+    and MSnLib records, so extra libraries add little; of the shared ones only Enveda's own e180-not-in-train (CC BY
+    4.0, 14,471 timsTOF spectra, synthetic structures) is licence-clean; the others are non-commercial, undocumented
+    or GNPS dumps with NIST-matched rows. Overlay rule as coded: same polarity, precursor within 10 ppm + 0.002 Da,
+    sqrt-intensity cosine >= 0.80 with >= 4 matched peaks promotes to rank 1 (old leader to rank 2), 0.72-0.80 inserts
+    at rank 2; skipped when the pipeline's own library score is >= 0.90.
+  - A comment in the virtual-tier merge code: ranks 3 and below carry about 0.004 of the LB in total. What matters is
+    ranks 1-2. The mathleteutd adduct-gated and dual-neural notebooks are unscored; ozertuu's "0.515+" is a target.
+    Several notebooks' figures are synthetic (random draws), and some prose contradicts the code.
+  Full reader notes: `refs/notebook-findings-2026-11-25/` (git-ignored, local only).
   Plan from this, CPU first: rank-1 protection and ranks 2-25 priors (`add-finishing-variants`), the PubChem tier
   (`dmitriigluzdov/casmi26-pubchem-popularity-prior`, arrays only), the 0.80 overlay and network as variants; the
   virtual tier, NPX and forward simulators only after the base moves.

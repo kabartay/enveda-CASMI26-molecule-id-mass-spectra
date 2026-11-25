@@ -137,10 +137,11 @@ def cmd_predict(args: argparse.Namespace) -> int:
     lists = {q.molecule_id: pipeline.candidates_for(q) for q in queries}
     variants = [Variant("main", network_lam=args.network_lam), *(parse_variant(v) for v in args.variant or [])]
     neighbours = network.links(queries) if any(v.network_lam > 0 for v in variants) else {}
+    demoted = synthetic_only_keys(index, pool) if any(v.demote for v in variants) and index is not None else set()
     out = Path(args.out)
     for variant in variants:
         path = out if variant.name == "main" else out.with_name(f"{out.stem}_{variant.name}{out.suffix}")
-        predictions = finish(lists, queries, variant, neighbours)
+        predictions = finish(lists, queries, variant, neighbours, demoted)
         CsvSubmission(path, [q.molecule_id for q in queries]).write(predictions)
         print(f"wrote {path}: {len(predictions)} molecules ({variant})")
     return 0
@@ -151,6 +152,7 @@ def finish(
     queries: list[MoleculeQuery],
     variant: Variant,
     neighbours: dict[str, dict[str, float]],
+    demoted: set[str] | None = None,
 ) -> dict[str, list[str]]:
     """Submitted SMILES per molecule after a variant's finishing: network on the first 25, leader pin, tail prior.
 
@@ -159,7 +161,7 @@ def finish(
     if variant.network_lam > 0:
         top = network.rerank({m: c[:MAX_RANK] for m, c in lists.items()}, neighbours, lam=variant.network_lam)
         lists = {m: by_order([*top[m], *c[MAX_RANK:]]) for m, c in lists.items()}
-    chain = variant.ranker()
+    chain = variant.ranker(demoted or ())
     out = {}
     for query in queries:
         ranked = top_k(chain.rank(query, lists[query.molecule_id]), MAX_RANK)
@@ -269,6 +271,18 @@ def cmd_build_library_index(args: argparse.Namespace) -> int:
         f"{time.time() - start:.0f} s; peak RSS {peak_rss_gb():.1f} GB"
     )
     return 0
+
+
+def synthetic_only_keys(index: LibraryIndex, pool: CandidatePool | None, library: str = "enveda-180") -> set[str]:
+    """Training structures whose every spectrum comes from ``library`` and that COCONUT does not hold (E180X)."""
+    code = index.libraries.index(library)
+    n = len(index.keys)
+    total = np.bincount(index.spec_structure, minlength=n)
+    synthetic = np.bincount(index.spec_structure[index.spec_library == code], minlength=n)
+    keys = {index.keys[i] for i in np.nonzero((total > 0) & (synthetic == total))[0]}
+    if pool is not None:
+        keys -= {k for k, c in zip(pool.keys, pool.in_coconut, strict=True) if c}
+    return keys
 
 
 def pool_ranker(

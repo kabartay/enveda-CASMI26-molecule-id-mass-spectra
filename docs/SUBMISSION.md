@@ -33,6 +33,18 @@ on dumps made with the same pool settings.
 
 Every submission and its public score is a row in `docs/DESIGN.md` (results table).
 
+Since 2026-11-25 (`add-finishing-variants`):
+
+| Constant | Meaning |
+|---|---|
+| `VARIANT` | finishing variant written as `submission.csv` (`casmi.application.finishing`): `""` keeps the pipeline's list; `lead80:tau=0.8` pins a library match with cosine >= 0.8 at rank 1; `tail15:tail=0.15` adds 0.15 x popularity on ranks 2-25 (`:feat=tier_popularity` with the tier); `net35:lam=0.35` the in-test network; `e180:e180=1` demotes enveda-180-only structures |
+| `TIER_TOP_N` | PubChem tier candidates per molecule (0 = off); needs `dmitriigluzdov/casmi26-pubchem-popularity-prior` attached |
+| `FAST_COMMIT` | the commit run recognises the visible test by the hash of its sorted molecule ids and writes the sample submission in seconds; Kaggle's scoring rerun on the hidden test runs the whole pipeline |
+
+Kaggle scores only `submission.csv`, so each variant is its own kernel version and its own submission. Locally,
+`predict --variant SPEC` (repeatable) writes `submission_<name>.csv` beside the main file from the same lists.
+With `FAST_COMMIT`, the commit log proves only that the notebook starts; check new code paths with a local run first.
+
 ## Steps
 
 1. Commit; the package script refuses uncommitted changes under `casmi/`.

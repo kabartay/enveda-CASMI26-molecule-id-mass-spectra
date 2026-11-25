@@ -8,7 +8,7 @@ in how their lists are finished.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -65,6 +65,26 @@ class TailPriorRanker:
 
 
 @dataclass(frozen=True, slots=True)
+class DemoteKeys:
+    """``CandidateRanker`` that moves candidates with the given keys below all others, rank 1 included.
+
+    For structures known to lie outside the test's chemical space (E180X: training structures measured only in the
+    synthetic enveda-180 library and in no natural-product table). Order within each group is kept.
+
+    Attributes:
+        keys: Keys to demote.
+    """
+
+    keys: frozenset[str]
+
+    def rank(self, query: MoleculeQuery, candidates: list[Candidate]) -> list[Candidate]:
+        """The same candidates, best first, demoted ones last."""
+        ordered = sorted(candidates, key=lambda c: -c.score)
+        kept = [c for c in ordered if c.key not in self.keys]
+        return by_order([*kept, *(c for c in ordered if c.key in self.keys)])
+
+
+@dataclass(frozen=True, slots=True)
 class Variant:
     """One finishing policy, written as its own submission.
 
@@ -74,6 +94,7 @@ class Variant:
         tail_weight: Weight of the ranks 2-25 prior (0: off).
         tail_feature: Candidate feature the prior reads.
         network_lam: In-test network weight applied to the first 25 before the other steps (0: off).
+        demote: Move the keys given to ``ranker`` (E180X) below all others.
     """
 
     name: str
@@ -81,19 +102,22 @@ class Variant:
     tail_weight: float = 0.0
     tail_feature: str = "pool_popularity"
     network_lam: float = 0.0
+    demote: bool = False
 
-    def ranker(self) -> RankerChain:
-        """Leader pin, then the tail prior, as one chain over a best-first list."""
+    def ranker(self, demoted: Collection[str] = ()) -> RankerChain:
+        """Leader pin, demotion of ``demoted`` keys (when ``demote``), then the tail prior, over a best-first list."""
         rankers: list = []
         if self.leader_tau is not None:
             rankers.append(LeaderSafeRanker(self.leader_tau))
+        if self.demote:
+            rankers.append(DemoteKeys(frozenset(demoted)))
         if self.tail_weight:
             rankers.append(TailPriorRanker(self.tail_weight, self.tail_feature))
         return RankerChain(rankers)
 
 
 def parse_variant(spec: str) -> Variant:
-    """A ``Variant`` from ``name[:tau=X][:tail=W][:feat=F][:lam=L]``.
+    """A ``Variant`` from ``name[:tau=X][:tail=W][:feat=F][:lam=L][:e180=1]``.
 
     Raises:
         ValueError: On an unknown key or a missing name.
@@ -107,9 +131,11 @@ def parse_variant(spec: str) -> Variant:
         key, _, value = part.partition("=")
         if key == "feat":
             fields["tail_feature"] = value
+        elif key == "e180":
+            fields["demote"] = value not in ("0", "")
         elif key in keys:
             attr, cast = keys[key]
             fields[attr] = cast(value)
         else:
-            raise ValueError(f"unknown variant key {key!r} in {spec!r} (tau, tail, feat, lam)")
+            raise ValueError(f"unknown variant key {key!r} in {spec!r} (tau, tail, feat, lam, e180)")
     return Variant(name, **fields)
