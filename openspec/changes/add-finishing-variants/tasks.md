@@ -1,7 +1,7 @@
 ## 1. Finishing variants
 
 - [x] 1.1 `TailPriorRanker`, `Variant`, `parse_variant` in `casmi/application/finishing.py`. Verify: `.venv/bin/python -m pytest tests/application/test_finishing.py`
-- [ ] 1.2 `predict --variant` writes one file per variant; the main file equals the previous `predict` output. Verify: local run on the visible test, `cmp` against the v8 output, `check-submission` on every file
+- [x] 1.2 `predict --variant` writes one file per variant; the main file equals the previous `predict` output. Verify: local run on the visible test, `cmp` against the v8 output, `check-submission` on every file (2026-11-25: main byte-identical to v8, five variants OK, 2,426 s, 3.5 GB peak)
 - [ ] 1.3 Submission notebook writes the variants. Verify: Kaggle run completes, every file passes `check-submission`
 
 ## 2. LB
