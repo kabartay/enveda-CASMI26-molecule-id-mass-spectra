@@ -446,6 +446,40 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   Its run (MEASURED): 6,485 s (108 min, slower Kaggle machine; same code), check OK for 400 molecules. Against the
   local run: rank 1 identical for 400 of 400, 395 lists identical, 4 reorder ranks 4-22, 1 swaps one candidate.
   Notebook and the three datasets open without login (HTTP 200).
+- 2026-11-25: 19 more public notebooks, three discussion posts and a school project read as text by reader agents
+  (none executed; findings files kept outside the repo). Board: titles claim 0.509-0.516. Author-measured LB only
+  (noise: one rank-2-to-1 move about 0.004 on about 125 public molecules, reruns +/-0.002; private split about 2.2x
+  larger):
+  - The 0.512 / 0.515 / 0.516 scores (rajrajak99, adityaraj0612) appear only in titles; 0.515 and 0.516 differ in one
+    token (rank-1 insertion margin 1.25 against 1.15). Claims without evidence.
+  - Virtual natural products (ishankarnick, CC BY-NC-SA data): 47.7M single-step derivatives (45 rule transforms:
+    methyl, hydroxyl, acetyl, sugar, double bond) of the 710,701-structure public pool, minus the pool. Window -3.0 to
+    +4.6 ppm, about 2,800 rows per molecule, scored by z(fingerprint logit) + 0.25 x a learned prior, top 40 re-ordered
+    by two neural scorers; insert only above an incumbent by margin 1.0 (1.5 for rank 1), at most 10 per molecule;
+    only on molecules with a library match >= 0.825, an external rank-1 change or a negative-mode spectrum. LB gain by
+    base: +0.008 on 0.492, +0.002 on 0.495, +0.001 on 0.500, +0.004 on 0.505. Small, and only on a strong base.
+  - Rank 1 again: APRIOR allowed to change rank 1 0.498 -> 0.459; neural weight on rank 1 0.5 / 1.0 gave 0.448 /
+    0.359; an isomer reranker 0.472 -> 0.414; DreaMS analogue rerank without library evidence 0.500 -> 0.472.
+  - External-library overlay: off costs 0.007, strict (cosine 0.95) costs 0.007 too; 0.80 beat 0.85 by 0.006. Test
+    spectra match library spectra at lower cosine than library spectra match each other.
+  - NPX (kozykappa, discussion post): LightGBM p(natural product | stereo-free structure), positives COCONUT / LOTUS /
+    NPAtlas, negatives non-NP enveda-180 structures, about 25k each; ranks 2-25 scored -1.5 ln(rank) + 0.35
+    clip(logit p, -4, 4); rank 1 moves only when the leader looks synthetic (p < 0.02, in no NP table) and a listed NP
+    with p > 0.6 sits on ranks 2-5. 0.501 -> 0.505. E180X (demote train-only enveda-180 structures) +0.001. Both small.
+    Relevant to us: our pool prior gives every structure with training spectra +1.0 (`measured`), enveda-180
+    synthetics included, and enveda-180 is a different chemical space from the test.
+  - Mass: timsTOF centre -1.5 ppm (as our `--pool-offset 1.5`), free band 3 ppm, full penalty at 8 ppm, about 2% of
+    answers beyond 5 ppm. The test has no dimers (train 13.3%), is all timsTOF, 24.6% ramped-CE spectra.
+  - Dead ends measured on the LB: retrained FPNet swaps 7 of 7 lost; library-only holdouts do not track the LB
+    (arsen123: 0.52 offline against 0.140). A school project (kNN fingerprints + COCONUT, LB about 0.25) reported 0.576
+    offline from a catalogue holding the answer (98.6% recall) and about 9 spectra per query (test 3.0).
+  - Licences (host answers in discussion): third-party weights, CC BY-NC FRIGID checkpoints included, are allowed if the
+    solution provides the training script and the permitted data to reproduce them; the user stays responsible.
+  - Kaggle scores only `submission.csv`, so one run gives one submission; notebooks commit fast on the visible test
+    and run the full pipeline only in the scoring rerun.
+  Plan from this, CPU first: rank-1 protection and ranks 2-25 priors (`add-finishing-variants`), the PubChem tier
+  (`dmitriigluzdov/casmi26-pubchem-popularity-prior`, arrays only), the 0.80 overlay and network as variants; the
+  virtual tier, NPX and forward simulators only after the base moves.
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 

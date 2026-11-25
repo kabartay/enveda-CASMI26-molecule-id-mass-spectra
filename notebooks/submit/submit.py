@@ -26,6 +26,15 @@ FP_MODEL = "fp_models/h2048s005-e120.npz"  # A5 fp_ll feature (weight 0), for a 
 # v6 / v7: ["--popularity-weight", "0", "--prior", "np_likeness=0", "--prior", "annotation=0", "--prior", "entries=0",
 # "--pool-max", "300"] with ranker-c300 / ranker-c300np and FP_MODEL None (docs/SUBMISSION.md).
 POOL_PRIOR = ["--popularity-weight", "0.1"]
+# Finishing variant written as submission.csv (casmi.application.finishing): "" keeps the pipeline's own list, e.g.
+# "lead80:tau=0.8" pins a library match with cosine >= 0.8 at rank 1, ":tail=0.15" adds a ranks 2-25 prior.
+VARIANT = ""
+# PubChem tier (dmitriigluzdov/casmi26-pubchem-popularity-prior, attached): best-documented structures per molecule.
+TIER_TOP_N = 0  # 0 = off
+# The commit run sees the visible test (copies of training spectra): its score means nothing, so it writes the sample
+# submission in seconds. Kaggle's scoring rerun swaps in the hidden test, whose ids differ, and runs the full pipeline.
+FAST_COMMIT = True
+VISIBLE_TEST_IDS = "f300cbe427300469664a60d074db35c0f02cf2ad184f0778599ceec7175d6802"  # sha256 of sorted ids, 400
 
 
 def find(pattern: str) -> str:
@@ -44,6 +53,23 @@ def run(*args: str) -> None:
 
 
 print(f"Python {sys.version.split()[0]}, {os.cpu_count()} CPUs", flush=True)
+
+
+def visible_test(path: str) -> bool:
+    """Whether ``path`` is the visible test, recognised by the hash of its sorted molecule ids."""
+    import hashlib
+
+    import pyarrow.parquet as pq
+
+    ids = sorted(set(pq.read_table(path, columns=["molecule_id"]).column("molecule_id").to_pylist()))
+    return hashlib.sha256("\n".join(ids).encode()).hexdigest() == VISIBLE_TEST_IDS
+
+
+test_file = find("**/test.parquet")
+if FAST_COMMIT and visible_test(test_file):
+    shutil.copy(os.path.join(os.path.dirname(test_file), "sample_submission.csv"), "/kaggle/working/submission.csv")
+    print("visible test: commit run writes the sample submission; the scoring rerun runs the pipeline", flush=True)
+    sys.exit(0)
 wheel_dir = os.path.dirname(find("**/rdkit-2026.3.3-*.whl"))
 WHEELS = ["rdkit==2026.3.3", "polars==2.1.0", "polars-runtime-32==2.1.0"]
 subprocess.run(
@@ -88,10 +114,17 @@ PIPELINE = [
 ]  # fmt: skip
 if FP_MODEL:
     PIPELINE += ["--fp-model", os.path.join(extra, FP_MODEL), "--fp-weight", "0"]
-print(f"ranker {RANKER}, fingerprint model {FP_MODEL}, pool {' '.join(POOL_PRIOR)}", flush=True)
+if TIER_TOP_N:
+    PIPELINE += ["--tier", os.path.dirname(find("**/pc_lsid.npy")), "--tier-top-n", str(TIER_TOP_N)]
+if VARIANT:
+    PIPELINE += ["--variant", VARIANT]
+print(f"ranker {RANKER}, fingerprint model {FP_MODEL}, pool {' '.join(POOL_PRIOR)}, tier {TIER_TOP_N}, "
+      f"variant {VARIANT or 'none'}", flush=True)  # fmt: skip
 run("build-key-cache", "--workers", str(os.cpu_count() or 4))
 run("build-library-index")
 run("predict", *PIPELINE, "--out", "/kaggle/working/submission.csv")
+if VARIANT:  # the variant's file becomes the submission (Kaggle scores only submission.csv)
+    shutil.move(f"/kaggle/working/submission_{VARIANT.split(':')[0]}.csv", "/kaggle/working/submission.csv")
 run("check-submission", "/kaggle/working/submission.csv")
 for scratch in (CACHE, SRC):  # keep only submission.csv as output
     shutil.rmtree(scratch, ignore_errors=True)

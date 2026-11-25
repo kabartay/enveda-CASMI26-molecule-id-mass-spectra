@@ -48,14 +48,17 @@ from casmi.adapters.pool_retrieval import (
     PriorWeights,
     TieredRanker,
 )
+from casmi.adapters.pubchem_tier import PubChemTier, TierAnnotator, TierConfig, TierGenerator
 from casmi.adapters.rdkit_structures import RdkitKeyer
 from casmi.adapters.structure_cache import StructureCache
 from casmi.adapters.submission_csv import CsvSubmission, SubmissionError, read, validate
 from casmi.application.evaluate import Evaluation, HoldoutSet, adoption_rule, build_holdout, evaluate
-from casmi.application.identify import IdentifyMolecules, RankerChain
+from casmi.application.finishing import Variant, by_order, parse_variant
+from casmi.application.identify import FALLBACK_SMILES, IdentifyMolecules, RankerChain
 from casmi.application.leader import LeaderSafeRanker
 from casmi.domain.adducts import TEST_ADDUCTS
-from casmi.domain.candidates import MAX_RANK
+from casmi.domain.candidates import MAX_RANK, top_k
+from casmi.domain.spectrum import MoleculeQuery
 
 KEY_CACHE = "structure_keys.parquet"
 COCONUT_CACHE = "coconut.parquet"
@@ -105,17 +108,19 @@ def cmd_predict(args: argparse.Namespace) -> int:
         generators.append(LibrarySearchGenerator(external, search_config(args)))
     pool = load_pool(index, args.pubchemlite) if args.pool else None
     if pool is not None:
-        generators.append(
-            PoolRetrievalGenerator(
-                pool,
-                PoolRetrievalConfig(
-                    ppm=pool_ppm(args),
-                    mass_offset_ppm=pool_offset(args),
-                    weights=prior_weights(args),
-                    max_candidates=args.pool_max,
-                ),
-            )
+        pool_generator = PoolRetrievalGenerator(
+            pool,
+            PoolRetrievalConfig(
+                ppm=pool_ppm(args),
+                mass_offset_ppm=pool_offset(args),
+                weights=prior_weights(args),
+                max_candidates=args.pool_max,
+            ),
         )
+        generators.append(pool_generator)
+        tier = tier_generator(args.tier, pool_generator, pool_ppm(args), pool_offset(args), args)
+        if tier is not None:
+            generators.append(tier)
         ranker = pool_ranker(
             args.frag_weight,
             args.analog_weight,
@@ -126,18 +131,40 @@ def cmd_predict(args: argparse.Namespace) -> int:
             args.leader_tau,
             fp_model=fingerprint_model.FingerprintMLP.load(args.fp_model) if args.fp_model else None,
             fp_weight=args.fp_weight,
+            tier=tier,
         )
-    pipeline = IdentifyMolecules(generators=generators, ranker=ranker)
-    if args.network_lam > 0:
-        lists = network.rerank(
-            {q.molecule_id: pipeline.candidates_for(q) for q in queries}, network.links(queries), lam=args.network_lam
-        )
-        predictions = {m: [c.smiles for c in cands] or [pipeline.fallback_smiles] for m, cands in lists.items()}
-    else:
-        predictions = pipeline(queries)
-    CsvSubmission(args.out, [q.molecule_id for q in queries]).write(predictions)
-    print(f"wrote {args.out}: {len(predictions)} molecules")
+    pipeline = IdentifyMolecules(generators=generators, ranker=ranker, max_rank=DUMP_RANK)
+    lists = {q.molecule_id: pipeline.candidates_for(q) for q in queries}
+    variants = [Variant("main", network_lam=args.network_lam), *(parse_variant(v) for v in args.variant or [])]
+    neighbours = network.links(queries) if any(v.network_lam > 0 for v in variants) else {}
+    out = Path(args.out)
+    for variant in variants:
+        path = out if variant.name == "main" else out.with_name(f"{out.stem}_{variant.name}{out.suffix}")
+        predictions = finish(lists, queries, variant, neighbours)
+        CsvSubmission(path, [q.molecule_id for q in queries]).write(predictions)
+        print(f"wrote {path}: {len(predictions)} molecules ({variant})")
     return 0
+
+
+def finish(
+    lists: dict[str, list],
+    queries: list[MoleculeQuery],
+    variant: Variant,
+    neighbours: dict[str, dict[str, float]],
+) -> dict[str, list[str]]:
+    """Submitted SMILES per molecule after a variant's finishing: network on the first 25, leader pin, tail prior.
+
+    ``lists`` are the pipeline's wide best-first lists; the main variant without a network keeps their first 25.
+    """
+    if variant.network_lam > 0:
+        top = network.rerank({m: c[:MAX_RANK] for m, c in lists.items()}, neighbours, lam=variant.network_lam)
+        lists = {m: by_order([*top[m], *c[MAX_RANK:]]) for m, c in lists.items()}
+    chain = variant.ranker()
+    out = {}
+    for query in queries:
+        ranked = top_k(chain.rank(query, lists[query.molecule_id]), MAX_RANK)
+        out[query.molecule_id] = [c.smiles for c in ranked] or [FALLBACK_SMILES]
+    return out
 
 
 def cache_dir() -> Path:
@@ -254,9 +281,13 @@ def pool_ranker(
     leader_tau: float | None = None,
     fp_model: fingerprint_model.FingerprintMLP | None = None,
     fp_weight: float = 0.0,
+    tier: TierGenerator | None = None,
 ) -> RankerChain:
-    """Rescoring of pool candidates (analogues, then fragments, when their weight > 0), then the tiered merge."""
-    rankers: list = []
+    """Rescoring of pool candidates (analogues, then fragments, when their weight > 0), then the tiered merge.
+
+    With a tier, every candidate first gets the tier's documentation features (for priors after the ranker).
+    """
+    rankers: list = [TierAnnotator(tier)] if tier is not None else []
     if analog_weight > 0 and index is not None:
         reps = Representatives.build(index, allowed)
         rankers.append(AnalogScorer(index, reps, weight=analog_weight, mass_offset_ppm=mass_offset_ppm))
@@ -274,6 +305,19 @@ def pool_ranker(
     if leader_tau is not None:
         rankers.append(LeaderSafeRanker(leader_tau))
     return RankerChain(rankers)
+
+
+def tier_generator(
+    root: Path | None, pool: PoolRetrievalGenerator, ppm: float, offset: float, args: argparse.Namespace
+) -> TierGenerator | None:
+    """The PubChem tier generator over ``root`` (``None`` without one); it skips keys the pool can propose."""
+    if root is None:
+        return None
+    skip = {k for k, ok in zip(pool.pool.keys, pool.proposable, strict=True) if ok}
+    config = TierConfig(
+        ppm=ppm, mass_offset_ppm=offset, top_n=args.tier_top_n, popularity=pool.config.weights.popularity
+    )
+    return TierGenerator(PubChemTier.load(root), RdkitKeyer(), config, skip)
 
 
 def load_external() -> LibraryIndex | None:
@@ -331,6 +375,7 @@ def library_evaluation(
     pool_offset: float | None = None,
     prior: PriorWeights | None = None,
     pool_max: int = PoolRetrievalConfig().max_candidates,
+    tier_args: argparse.Namespace | None = None,
 ) -> tuple[Evaluation, set[str]]:
     """Score library search (and pool retrieval, if given) fold by fold, each fold with its own mask.
 
@@ -364,18 +409,21 @@ def library_evaluation(
         ranker = None
         if pool is not None:
             hidden = set(index.keys) - in_library
-            generators.append(
-                PoolRetrievalGenerator(
-                    pool,
-                    PoolRetrievalConfig(
-                        ppm=pool_ppm,
-                        mass_offset_ppm=pool_offset,
-                        weights=prior if prior is not None else PriorWeights(popularity=popularity_weight),
-                        max_candidates=pool_max,
-                    ),
-                    hidden,
-                )
+            pool_generator = PoolRetrievalGenerator(
+                pool,
+                PoolRetrievalConfig(
+                    ppm=pool_ppm,
+                    mass_offset_ppm=pool_offset,
+                    weights=prior if prior is not None else PriorWeights(popularity=popularity_weight),
+                    max_candidates=pool_max,
+                ),
+                hidden,
             )
+            generators.append(pool_generator)
+            tier = None
+            if tier_args is not None and tier_args.tier is not None:
+                tier = tier_generator(tier_args.tier, pool_generator, pool_ppm, pool_offset, tier_args)
+                generators.append(tier)
             fp_model = fingerprint_model.FingerprintMLP.load(fp_models / f"fold{fold}.npz") if fp_models else None
             ranker = pool_ranker(
                 frag_weight,
@@ -385,6 +433,7 @@ def library_evaluation(
                 pool_offset,
                 fp_model=fp_model,
                 fp_weight=fp_weight,
+                tier=tier,
             )
         if network_lam > 0:
             pipeline = IdentifyMolecules(generators, ranker)
@@ -455,6 +504,7 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
                 args.pool_offset,
                 prior_weights(args),
                 args.pool_max,
+                args,
             )
             elapsed = time.time() - began
             if dump is not None:
@@ -626,6 +676,12 @@ def cmd_train_ranker(args: argparse.Namespace) -> int:
     return 0
 
 
+def add_tier_arguments(p: argparse.ArgumentParser) -> None:
+    """PubChem tier options (with --pool)."""
+    p.add_argument("--tier", type=Path, help="PubChem tier folder: add its best-documented structures (with --pool)")
+    p.add_argument("--tier-top-n", type=int, default=TierConfig().top_n, help="tier candidates per molecule")
+
+
 def add_search_arguments(p: argparse.ArgumentParser) -> None:
     """Library-search options shared by ``predict`` and ``evaluate``."""
     default = LibrarySearchConfig()
@@ -658,6 +714,7 @@ def add_search_arguments(p: argparse.ArgumentParser) -> None:
     )
     p.add_argument("--pool-offset", type=float, help="pool precursor offset (ppm; default: --mass-offset)")
     p.add_argument("--ranker", type=Path, help="LightGBM models from train-ranker --save (with --pool)")
+    add_tier_arguments(p)
     p.add_argument("--leader-tau", type=float, help="pin a library match with cosine >= this at rank 1 (with --pool)")
 
 
@@ -673,6 +730,11 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("predict", help="write a submission for the test file")
     p.add_argument("--out", default="submissions/submission.csv")
+    p.add_argument(
+        "--variant",
+        action="append",
+        help="also write OUT_NAME.csv finished as name[:tau=X][:tail=W][:feat=F][:lam=L] (repeatable)",
+    )
     add_search_arguments(p)
     p.set_defaults(func=cmd_predict)
 
@@ -742,6 +804,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--external", action="store_true", help="also search the external library index (A9)")
     p.add_argument("--network-lam", type=float, default=0.0, help="in-batch molecular network weight (A10; 0 = off)")
     p.add_argument("--fp-models", type=Path, help="directory of fold{F}.npz fingerprint models (A5)")
+    add_tier_arguments(p)
     p.add_argument("--fp-weight", type=float, default=0.0, help="fingerprint model weight (A5; 0 = off)")
     p.set_defaults(func=cmd_evaluate)
 

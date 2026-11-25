@@ -1,0 +1,13 @@
+## 1. Finishing variants
+
+- [x] 1.1 `TailPriorRanker`, `Variant`, `parse_variant` in `casmi/application/finishing.py`. Verify: `.venv/bin/python -m pytest tests/application/test_finishing.py`
+- [ ] 1.2 `predict --variant` writes one file per variant; the main file equals the previous `predict` output. Verify: local run on the visible test, `cmp` against the v8 output, `check-submission` on every file
+- [ ] 1.3 Submission notebook writes the variants. Verify: Kaggle run completes, every file passes `check-submission`
+
+## 2. LB
+
+- [ ] 2.1 Owner-approved submissions of the chosen variants; public LB of each in `docs/DESIGN.md`
+
+## 3. Documentation
+
+- [ ] 3.1 DESIGN.md results rows and findings; SUBMISSION.md: how to submit a variant file
