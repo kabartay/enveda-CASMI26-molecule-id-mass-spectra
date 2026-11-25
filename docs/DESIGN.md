@@ -487,6 +487,14 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
     ranks 1-2. The mathleteutd adduct-gated and dual-neural notebooks are unscored; ozertuu's "0.515+" is a target.
     Several notebooks' figures are synthetic (random draws), and some prose contradicts the code.
   Full reader notes: `refs/notebook-findings-2026-11-25/` (git-ignored, local only).
+- 2026-11-25: PubChem tier probe (`scripts/experiments/tier_probe.py`, 250 held-out np-examples, 7 ppm, offset 1.5,
+  MEASURED): window median 5,412 rows (p90 13,587); answer in the window 96.8%; the answer's documentation rank
+  (ln(1+SIDs) + ln(1+PMIDs) within the window) is 1 for 42.0%, <= 25 for 70.0%, <= 100 for 84.0%; generating 100
+  candidates takes 0.82 s per molecule (mean). np-examples are studied compounds, so documentation flatters them.
+- 2026-11-25: enveda-180 crowding (`scripts/experiments/synthetic_crowding.py`, same queries, disjoint, MEASURED):
+  180,611 training structures have spectra only from enveda-180 and are not in COCONUT; they fill 11.9% of the pool's
+  top-100 shortlist on average (median 0%), and the answer is in the shortlist 99.6% with or without them. No pool
+  change; E180X stays a finishing variant (`e180=1`).
   Plan from this, CPU first: rank-1 protection and ranks 2-25 priors (`add-finishing-variants`), the PubChem tier
   (`dmitriigluzdov/casmi26-pubchem-popularity-prior`, arrays only), the 0.80 overlay and network as variants; the
   virtual tier, NPX and forward simulators only after the base moves.
