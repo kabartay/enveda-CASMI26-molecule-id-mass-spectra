@@ -6,7 +6,7 @@
 # that kernel version. The public score arrives later: `kaggle competitions submissions -c "$COMP"`.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-variant="${1:?variant spec, e.g. tail15:tail=0.15}"
+variant="${1?variant spec, e.g. tail15:tail=0.15 (empty: the pipeline list)}"
 tier="${2:-0}"
 COMP=enveda-CASMI26-molecule-id-mass-spectra
 KERNEL=muhakabartay/casmi26-submit
