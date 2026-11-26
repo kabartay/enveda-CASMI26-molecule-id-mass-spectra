@@ -12,6 +12,7 @@ approval first (5 submissions a day, 2 final picks).
 | `casmi-code` | the `casmi` package at a committed sha | private dataset |
 | `casmi-wheels` | `rdkit==2026.3.3` wheels for CPython 3.11 to 3.13 and `polars==2.1.0` (abi3), Linux x86_64 | private dataset |
 | `casmi-extra` | `coconut.parquet` (COCONUT metric-key cache, CC0), `pubchemlite.parquet` (slim PubChemLite, CC BY 4.0), `external_index/` (MassBank CC0/BY/BY-SA records), `ranker-*/` (LightGBM rankers trained on competition data), `fp_models/full.npz` (A5 model, likewise) | private dataset; never public (the ranker derives from competition data) |
+| `dmitriigluzdov/casmi26-pubchem-popularity-prior` | PubChem tier arrays (105,875,489 structures, 150-1,250 Da: mass, SMILES offsets, ln(1+SIDs), ln(1+PMIDs), NP bits, InChIKey14), read as numpy arrays with `allow_pickle=False`; used only when `TIER_TOP_N` > 0 | public third-party dataset, licence "other" (source licences: non-commercial, with attribution; first copied from ahmedberatozer/casmi26-pubchem-tier) |
 
 The Kaggle image runs Python 3.13 (found 2026-11-16, when the first dry run failed on a missing cp313
 wheel). The notebook prints the Python version and imports every dependency before the long build, so a

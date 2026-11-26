@@ -502,6 +502,13 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   Plan from this, CPU first: rank-1 protection and ranks 2-25 priors (`add-finishing-variants`), the PubChem tier
   (`dmitriigluzdov/casmi26-pubchem-popularity-prior`, arrays only), the 0.80 overlay and network as variants; the
   virtual tier, NPX and forward simulators only after the base moves.
+- 2026-11-26: ranker retrained with PubChem tier candidates (`scripts/experiments/tier_ranker.sh`, top 100 per
+  molecule, same features, drops and ordinal ties as ranker-noprior-fp2, MEASURED). Before the ranker the tier
+  changes nothing in the top 25: class1 MRR 0.9063 and disjoint MRR 0.2361 / recall@25 0.776, identical to the fp2
+  dumps (the tier's hand score, 0.1 pop - 0.05 err, sits below the pool's). The dumps took 8.6 and 8.2 s/molecule,
+  against 2.3 and 4.0-4.4 without the tier. After training on the merged dump (500 molecules, 58,969 rows):
+  mix MRR 0.8205 -> 0.8241, gain +0.0036 (95% CI -0.0095 to +0.0170), folds -0.0137 / +0.0080 / +0.0146 / +0.0104 /
+  -0.0006. Not adopted (CI spans zero, two folds lose). `data/cache/ranker-tier100` is kept, not uploaded.
 
 ## 5a. Ideas adopted from public notebooks (2026-11-17)
 
