@@ -30,7 +30,7 @@ POOL_PRIOR = ["--popularity-weight", "0.1"]
 # "lead80:tau=0.8" pins a library match with cosine >= 0.8 at rank 1, ":tail=0.15" adds a ranks 2-25 prior.
 VARIANT = ""
 # PubChem tier (dmitriigluzdov/casmi26-pubchem-popularity-prior, attached): best-documented structures per molecule.
-TIER_TOP_N = 100  # 0 = off
+TIER_TOP_N = 0  # 0 = off
 # The commit run sees the visible test (copies of training spectra): its score means nothing, so it writes the sample
 # submission in seconds. Kaggle's scoring rerun swaps in the hidden test, whose ids differ, and runs the full pipeline.
 FAST_COMMIT = True
