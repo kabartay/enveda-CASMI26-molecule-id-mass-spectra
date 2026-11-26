@@ -28,7 +28,7 @@ FP_MODEL = "fp_models/h2048s005-e120.npz"  # A5 fp_ll feature (weight 0), for a 
 POOL_PRIOR = ["--popularity-weight", "0.1"]
 # Finishing variant written as submission.csv (casmi.application.finishing): "" keeps the pipeline's own list, e.g.
 # "lead80:tau=0.8" pins a library match with cosine >= 0.8 at rank 1, ":tail=0.15" adds a ranks 2-25 prior.
-VARIANT = "tail15:tail=0.15"
+VARIANT = "net35:lam=0.35"
 # PubChem tier (dmitriigluzdov/casmi26-pubchem-popularity-prior, attached): best-documented structures per molecule.
 TIER_TOP_N = 0  # 0 = off
 # The commit run sees the visible test (copies of training spectra): its score means nothing, so it writes the sample
