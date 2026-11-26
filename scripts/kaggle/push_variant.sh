@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Push the submission kernel with one finishing variant and submit it (owner-approved variants only).
+# Usage: scripts/kaggle/push_variant.sh 'tail15:tail=0.15' [TIER_TOP_N]
+# Sets VARIANT (and TIER_TOP_N) in notebooks/submit/submit.py, commits, pushes (retrying every 10 min while Kaggle's
+# CPU sessions are full), waits for the fast commit run, checks that it recognised the visible test, then submits
+# that kernel version. The public score arrives later: `kaggle competitions submissions -c "$COMP"`.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+variant="${1:?variant spec, e.g. tail15:tail=0.15}"
+tier="${2:-0}"
+COMP=enveda-CASMI26-molecule-id-mass-spectra
+KERNEL=muhakabartay/casmi26-submit
+sed -i '' "s|^VARIANT = .*|VARIANT = \"$variant\"|; s|^TIER_TOP_N = [0-9]*|TIER_TOP_N = $tier|" notebooks/submit/submit.py
+git add notebooks/submit/submit.py
+git diff --cached --quiet || git -c user.email=mukharbek.organokov@gmail.com commit -q -m "submit: variant ${variant%%:*}, tier $tier"
+sha=$(git rev-parse --short HEAD)
+for i in $(seq 1 144); do
+  out=$(kaggle kernels push -p notebooks/submit 2>&1 | grep -v outdated || true)
+  echo "$(date +%H:%M) push try $i: $out"
+  case "$out" in *"Maximum batch"*) sleep 600 ;; *successfully*) break ;; *) exit 1 ;; esac
+done
+version=$(echo "$out" | sed -n 's/.*Kernel version \([0-9]*\) successfully.*/\1/p')
+[ -n "$version" ] || { echo "no version in push output" >&2; exit 1; }
+until kaggle kernels status "$KERNEL" 2>/dev/null | grep -q -E "COMPLETE|ERROR|CANCEL"; do sleep 30; done
+kaggle kernels status "$KERNEL" 2>/dev/null | grep -q COMPLETE || { echo "commit run of v$version failed" >&2; exit 1; }
+log=$(mktemp -d)
+kaggle kernels output "$KERNEL" -p "$log" >/dev/null 2>&1
+grep -q "visible test: commit run" "$log"/*.log || { echo "v$version: fast commit line missing" >&2; exit 1; }
+kaggle competitions submit -c "$COMP" -k "$KERNEL" -v "$version" -f submission.csv \
+  -m "${variant%%:*} (tier $tier): v8 lists finished as $variant ($sha)" 2>&1 | grep -v outdated
+echo "$(date +%H:%M) submitted v$version: $variant, tier $tier"
