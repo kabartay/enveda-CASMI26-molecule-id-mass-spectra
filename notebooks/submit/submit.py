@@ -69,6 +69,13 @@ test_file = find("**/test.parquet")
 if FAST_COMMIT and visible_test(test_file):
     shutil.copy(os.path.join(os.path.dirname(test_file), "sample_submission.csv"), "/kaggle/working/submission.csv")
     print("visible test: commit run writes the sample submission; the scoring rerun runs the pipeline", flush=True)
+    if TIER_TOP_N:  # the scoring rerun would fail late on a bad mount: open the tier now (numpy only, seconds)
+        code_root = os.path.dirname(os.path.dirname(os.path.dirname(find("**/adapters/pubchem_tier.py"))))
+        tier_root = os.path.dirname(find("**/pc_lsid.npy"))
+        check = "from casmi.adapters.pubchem_tier import PubChemTier as T; t = T.load({!r}); print('tier rows', len(t))"
+        subprocess.run(
+            [sys.executable, "-c", check.format(tier_root)], check=True, env=dict(os.environ, PYTHONPATH=code_root)
+        )
     sys.exit(0)
 wheel_dir = os.path.dirname(find("**/rdkit-2026.3.3-*.whl"))
 WHEELS = ["rdkit==2026.3.3", "polars==2.1.0", "polars-runtime-32==2.1.0"]
