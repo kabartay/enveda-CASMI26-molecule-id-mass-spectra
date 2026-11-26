@@ -8,7 +8,7 @@
 ## 2. Kaggle
 
 - [x] 2.1 The fast commit opens the tier from the Kaggle mount and prints its size. Verify: commit log (2026-11-26, casmi26-submit v12: tier rows 105875489)
-- [ ] 2.2 Owner-approved tier arm(s) on the public LB; result in `docs/DESIGN.md`
+- [x] 2.2 Owner-approved tier arm(s) on the public LB; result in `docs/DESIGN.md` (2026-11-26: tier100 0.229 vs v8 0.289)
 
 ## 3. Documentation
 
