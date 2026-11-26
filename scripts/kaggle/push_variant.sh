@@ -14,6 +14,7 @@ sed -i '' "s|^VARIANT = .*|VARIANT = \"$variant\"|; s|^TIER_TOP_N = [0-9]*|TIER_
 git add notebooks/submit/submit.py
 git diff --cached --quiet || git -c user.email=mukharbek.organokov@gmail.com commit -q -m "submit: variant ${variant%%:*}, tier $tier"
 sha=$(git rev-parse --short HEAD)
+while kaggle kernels status "$KERNEL" 2>/dev/null | grep -q -E "QUEUED|RUNNING"; do sleep 30; done  # never cancel a run
 for i in $(seq 1 144); do
   out=$(kaggle kernels push -p notebooks/submit 2>&1 | grep -v outdated || true)
   echo "$(date +%H:%M) push try $i: $out"
@@ -21,6 +22,9 @@ for i in $(seq 1 144); do
 done
 version=$(echo "$out" | sed -n 's/.*Kernel version \([0-9]*\) successfully.*/\1/p')
 [ -n "$version" ] || { echo "no version in push output" >&2; exit 1; }
+# The status still shows the previous version's COMPLETE for a while after a push: wait for the new run to show up,
+# then for it to finish (a push during a running commit would cancel it).
+for _ in $(seq 1 20); do kaggle kernels status "$KERNEL" 2>/dev/null | grep -q -E "QUEUED|RUNNING" && break; sleep 15; done
 until kaggle kernels status "$KERNEL" 2>/dev/null | grep -q -E "COMPLETE|ERROR|CANCEL"; do sleep 30; done
 kaggle kernels status "$KERNEL" 2>/dev/null | grep -q COMPLETE || { echo "commit run of v$version failed" >&2; exit 1; }
 log=$(mktemp -d)
