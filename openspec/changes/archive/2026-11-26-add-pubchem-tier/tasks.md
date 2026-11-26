@@ -12,4 +12,4 @@
 
 ## 3. Documentation
 
-- [ ] 3.1 DESIGN.md results; SUBMISSION.md inputs table (the attached dataset and its licence)
+- [x] 3.1 DESIGN.md results; SUBMISSION.md inputs table (the attached dataset and its licence) (2026-11-26)
