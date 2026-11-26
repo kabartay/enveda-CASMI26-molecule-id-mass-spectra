@@ -54,6 +54,8 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
 | 2026-11-20 | v6 with COCONUT membership and NP-likeness back in the ranker (kernel v7, `5682f52`) | public LB | 0.245 | -0.027 under v6, while offline gained +0.038 |
 | 2026-11-22 | public notebook v1: v5 pipeline with the A5 h2048 model (submission v8) | public LB | 0.289 | -0.001 against v5: noise |
 | 2026-11-26 | v8 lists, variant lead80: library match with cosine >= 0.8 pinned at rank 1 (casmi26-submit v8, `aa7d8a7`) | public LB | 0.289 | no change: the ranker already puts such matches first on the public split |
+| 2026-11-26 | v8 lists, variant tail15: 0.15 x PubChemLite popularity on ranks 2-25, rank 1 kept (casmi26-submit v9, `8ddb9cb`) | public LB | 0.283 | -0.006: about 1.5 molecule steps; the public +0.010 used PubChem documentation, not PubChemLite counts |
+| 2026-11-26 | v8 lists, variant net35: in-test network at lambda 0.35 on the top 25 (casmi26-submit v10, `804f860`) | public LB | 0.291 | +0.002: noise; best public score so far |
 | 2026-11-17 | library search, entropy similarity (A1), max, 10 ppm | np-examples, 5 folds, class1, 250 | 0.9181 | +0.018, CI +0.003 to +0.035; folds 1 (-0.010) and 4 (-0.008) lose: not adopted |
 | 2026-11-17 | library search, max, mass offset +1.5 ppm, 7 ppm window (A2) | same | 0.8982 | -0.002, CI -0.011 to +0.004: not adopted for class 1; re-test on the pool, where the window size matters |
 
