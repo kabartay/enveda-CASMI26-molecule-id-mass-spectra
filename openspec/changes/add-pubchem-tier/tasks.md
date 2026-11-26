@@ -6,7 +6,7 @@
 
 ## 2. Kaggle
 
-- [ ] 2.1 The fast commit opens the tier from the Kaggle mount and prints its size. Verify: commit log
+- [x] 2.1 The fast commit opens the tier from the Kaggle mount and prints its size. Verify: commit log (2026-11-26, casmi26-submit v12: tier rows 105875489)
 - [ ] 2.2 Owner-approved tier arm(s) on the public LB; result in `docs/DESIGN.md`
 
 ## 3. Documentation
