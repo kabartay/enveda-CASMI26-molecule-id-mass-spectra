@@ -26,11 +26,11 @@ and the library index inside the run.
 The constants at the top of `notebooks/submit/submit.py` choose the pipeline; the ranker must be the one trained
 on dumps made with the same pool settings.
 
-| Constant | Meaning | v5 (best public LB, 0.290) | v6 / v7 |
-|---|---|---|---|
-| `RANKER` | directory of `casmi-extra` holding the LightGBM ranker | `ranker-noprior-fp` | `ranker-c300` / `ranker-c300np` |
-| `FP_MODEL` | A5 model adding `fp_ll` (weight 0) | `fp_models/full.npz` | `None` |
-| `POOL_PRIOR` | pool prior flags and list length | `--popularity-weight 0.1` (100 kept) | prior without fame, `--pool-max 300` |
+| Constant | Meaning | v5 (0.290) | v8 and later (current, 0.289-0.291) | v6 / v7 |
+|---|---|---|---|---|
+| `RANKER` | directory of `casmi-extra` holding the LightGBM ranker | `ranker-noprior-fp` | `ranker-noprior-fp2` | `ranker-c300` / `ranker-c300np` |
+| `FP_MODEL` | A5 model adding `fp_ll` (weight 0) | `fp_models/full.npz` | `fp_models/h2048s005-e120.npz` | `None` |
+| `POOL_PRIOR` | pool prior flags and list length | `--popularity-weight 0.1` (100 kept) | same | prior without fame, `--pool-max 300` |
 
 Every submission and its public score is a row in `docs/DESIGN.md` (results table).
 

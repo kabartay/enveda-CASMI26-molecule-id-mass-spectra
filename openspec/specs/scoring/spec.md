@@ -29,3 +29,10 @@ A change SHALL be adopted only when the paired bootstrap (2,000 resamples over m
 #### Scenario: One fold worse
 - **WHEN** the overall interval is above zero but one fold's mean gain is negative
 - **THEN** the change is not adopted and the per-fold gains are recorded
+
+### Requirement: Fingerprint-only ranking measure
+The project SHALL measure a fingerprint model by the reciprocal rank of the answer among a dump's pool candidates ordered by the model's score alone, so that the measure does not depend on any prior feature.
+
+#### Scenario: Disjoint dump
+- **WHEN** `fp_only_mrr.py` runs on a dump whose pool candidates carry `fp_ll`
+- **THEN** it reports the MRR over the disjoint molecules and per fold, ranking ties at their best rank and counting an answer outside the first 25 as 0

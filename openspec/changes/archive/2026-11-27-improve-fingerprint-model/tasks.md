@@ -15,4 +15,4 @@
 
 ## 4. Documentation
 
-- [ ] 4.1 DESIGN.md results rows and findings; SUBMISSION.md settings
+- [x] 4.1 DESIGN.md results rows and findings; SUBMISSION.md settings (2026-11-27)
