@@ -125,6 +125,15 @@
 #   try again. Never ship a candidate source the ranker was not trained on, and do not judge one on the visible
 #   test.
 
+# %% [markdown]
+# ## Finding 5: a better library score that the ranker does not need
+#
+# Two library-search options from public notebooks, entropy similarity (Li et al., Nat. Methods 2021) and averaging
+# over a structure's spectra, each raised the class-1 check before the ranker: 0.906 to 0.924 and to 0.929. With
+# the ranker retrained on their scores, neither held up on the mixed check (0.821 with this notebook's settings):
+# entropy +0.008 (95% CI -0.004 to +0.020, two of five folds lose), averaging -0.010 (every fold loses). The ranker
+# already recovers what a better library score gives. Judge a change after the ranker, retrained, not before it.
+
 # %%
 import glob
 import os
