@@ -455,6 +455,7 @@ notebooks 0.482-0.489. Ranks 10-100 span 0.015, so noise matters.
   Its run (MEASURED): 6,485 s (108 min, slower Kaggle machine; same code), check OK for 400 molecules. Against the
   local run: rank 1 identical for 400 of 400, 395 lists identical, 4 reorder ranks 4-22, 1 swaps one candidate.
   Notebook and the three datasets open without login (HTTP 200).
+- 2026-11-27: public notebook v3 (text only: Findings 4 and 5 added; code cells unchanged, checked by diff) pushed public with owner approval. Its run (MEASURED): 5,385 s (90 min), library index 237 s, predict 3,125 s, check OK for 400 molecules.
 - 2026-11-25: 19 more public notebooks, three discussion posts and a school project read as text by reader agents
   (none executed; findings files kept outside the repo). Board: titles claim 0.509-0.516. Author-measured LB only
   (noise: one rank-2-to-1 move about 0.004 on about 125 public molecules, reruns +/-0.002; private split about 2.2x
