@@ -10,7 +10,7 @@
 
 ## 3. Write-up
 
-- [ ] 3.1 Findings sections with measured numbers and their DESIGN.md sources: offline vs LB (v3-v7), rank-1 protection, tie leak, fingerprint study, licence notes. Verify: every number traced to DESIGN.md
+- [x] 3.1 Findings sections with measured numbers and their DESIGN.md sources: offline vs LB (v3-v7), rank-1 protection, tie leak, fingerprint study, licence notes. Verify: every number traced to DESIGN.md (2026-11-27: Findings 1-4 and licence table; every number found in docs/DESIGN.md or docs/DATA.md; Finding 4 added in the source, not yet pushed)
 
 ## 4. Run and publish
 

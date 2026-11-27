@@ -35,9 +35,9 @@
 # - **What it is instead.** A pipeline written from scratch that runs on CPU, built from the competition data inside
 #   the run, with every component measured on the same check before it was kept. The findings below cost us
 #   submissions; they may save you some.
-# - **Known gaps.** No PubChem-scale candidate tier (PubChemLite only: 469,602 structures), no forward simulation
-#   (ICEBERG, GLACIER), and the ranker may change rank 1, which public notebooks report as costly. These are where
-#   the distance to 0.49 most likely is.
+# - **Known gaps.** Candidates come from PubChemLite (469,602 structures), not PubChem: a PubChem-scale tier added
+#   without retraining the ranker lost 0.060 (Finding 4). No forward simulation (ICEBERG, GLACIER). These are
+#   where the distance to 0.49 most likely is.
 #
 # All numbers below are our own measurements. "Offline" means our check: 250 queries whose structure also has
 # spectra from another library in the training data ("class 1"), and 250 queries whose structure is hidden from the
@@ -102,6 +102,28 @@
 #   model shipped here is the new one.
 # - Training on an Apple M3 Max GPU (MPS) took 31 min for five fold models against about 90 min on CPU, and scored
 #   0.493 against 0.513 at 120 epochs, lower on 4 of 5 folds: compare variants on one trainer.
+
+# %% [markdown]
+# ## Finding 4: rank-1 protection, finishing steps, and a candidate source that cost 0.060
+#
+# One change at a time on this notebook's lists, public LB:
+#
+# | Change after the ranker | Public LB |
+# |---|---|
+# | none (this notebook) | 0.289 |
+# | a library match with cosine >= 0.8 pinned at rank 1 | 0.289 |
+# | 0.15 x PubChemLite popularity added on ranks 2-25, rank 1 kept | 0.283 |
+# | in-test molecular network (lambda 0.35) on the top 25 | 0.291 |
+# | 100 candidates per molecule added from a PubChem-scale tier, ranker not retrained | 0.229 |
+#
+# - Pinning strong library matches at rank 1 changed nothing: the ranker already puts them first.
+# - Everything after the ranker moved the score by -0.006 to +0.002. Finishing will not close the gap to 0.49.
+# - The PubChem-scale tier lost 0.060. On the visible test, where library matches hold rank 1, it changed rank 1 in
+#   only 2 of 400 lists, so a local run could not show the loss. Most hidden-test molecules lack a library match,
+#   and there a ranker that never saw these candidates in training is most likely what moved rank 1. Retrained with
+#   them, the ranker gained +0.0036 offline (95% CI -0.0095 to +0.0170, two of five folds lose), not enough to
+#   try again. Never ship a candidate source the ranker was not trained on, and do not judge one on the visible
+#   test.
 
 # %%
 import glob
