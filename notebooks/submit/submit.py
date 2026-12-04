@@ -31,6 +31,10 @@ POOL_PRIOR = ["--popularity-weight", "0.1"]
 VARIANT = ""
 # PubChem tier (dmitriigluzdov/casmi26-pubchem-popularity-prior, attached): best-documented structures per molecule.
 TIER_TOP_N = 0  # 0 = off
+# With the tier: also the fingerprint model's best rows outside the documentation shortlist (needs FP_MODEL), and the
+# ranking depth the ranker was trained with (ranker-fptier: TIER_FP_TOP_N 100, RANK_DEPTH 300). 0 / None = off.
+TIER_FP_TOP_N = 0
+RANK_DEPTH = None
 # The commit run sees the visible test (copies of training spectra): its score means nothing, so it writes the sample
 # submission in seconds. Kaggle's scoring rerun swaps in the hidden test, whose ids differ, and runs the full pipeline.
 FAST_COMMIT = True
@@ -128,10 +132,14 @@ if FP_MODEL:
     PIPELINE += ["--fp-model", os.path.join(extra, FP_MODEL), "--fp-weight", "0"]
 if TIER_TOP_N:
     PIPELINE += ["--tier", os.path.dirname(find("**/pc_lsid.npy")), "--tier-top-n", str(TIER_TOP_N)]
+    if TIER_FP_TOP_N:
+        PIPELINE += ["--tier-fp-top-n", str(TIER_FP_TOP_N)]
+if RANK_DEPTH:
+    PIPELINE += ["--rank-depth", str(RANK_DEPTH)]
 if VARIANT:
     PIPELINE += ["--variant", VARIANT]
-print(f"ranker {RANKER}, fingerprint model {FP_MODEL}, pool {' '.join(POOL_PRIOR)}, tier {TIER_TOP_N}, "
-      f"variant {VARIANT or 'none'}", flush=True)  # fmt: skip
+print(f"ranker {RANKER}, fingerprint model {FP_MODEL}, pool {' '.join(POOL_PRIOR)}, tier {TIER_TOP_N} "
+      f"(+ fp {TIER_FP_TOP_N}), depth {RANK_DEPTH or 'default'}, variant {VARIANT or 'none'}", flush=True)  # fmt: skip
 run("build-key-cache", "--workers", str(os.cpu_count() or 4))
 run("build-library-index")
 run("predict", *PIPELINE, "--out", "/kaggle/working/submission.csv")
