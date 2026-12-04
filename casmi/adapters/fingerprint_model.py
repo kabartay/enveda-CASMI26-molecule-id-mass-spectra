@@ -16,8 +16,9 @@ test molecules are natural products.
 
 from __future__ import annotations
 
+import math
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from itertools import pairwise
 from pathlib import Path
@@ -283,6 +284,28 @@ def _gradients(
         if layer > 0:
             grad = (grad @ model.w[layer].T) * masks[layer - 1] * (acts[layer] > 0)
     return [*gw[::-1], *gb[::-1]], loss
+
+
+class FingerprintSelector:
+    """``StructureScorer`` with the A5 model: the molecule's logits summed over each structure's Morgan bits (fp_ll).
+
+    The logits are computed once per query, so scoring a mass window of thousands of structures costs only the
+    fingerprints (about 0.5 s per molecule for a 5,400-row PubChem window).
+    """
+
+    def __init__(self, model: FingerprintMLP) -> None:
+        self.model = model
+
+    def scores(self, query: MoleculeQuery, smiles: Sequence[str]) -> list[float]:
+        """fp_ll per SMILES; ``-inf`` when the SMILES does not parse or the query has no spectra."""
+        z = self.model.molecule_logits(query)
+        if z is None:
+            return [-math.inf] * len(smiles)
+        out = []
+        for s in smiles:
+            bits = morgan_bits(s)
+            out.append(float(z[bits].sum()) if bits is not None else -math.inf)
+        return out
 
 
 class FingerprintScorer:

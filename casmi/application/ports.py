@@ -59,6 +59,14 @@ class CandidateRanker(Protocol):
         ...
 
 
+class StructureScorer(Protocol):
+    """Scores structures against a query's spectra without a candidate list (used to choose candidates)."""
+
+    def scores(self, query: MoleculeQuery, smiles: Sequence[str]) -> list[float]:
+        """One score per SMILES, higher is better; ``-inf`` for a structure that cannot be scored."""
+        ...
+
+
 class SubmissionSink(Protocol):
     """Writes predictions in the competition format."""
 

@@ -118,7 +118,8 @@ def cmd_predict(args: argparse.Namespace) -> int:
             ),
         )
         generators.append(pool_generator)
-        tier = tier_generator(args.tier, pool_generator, pool_ppm(args), pool_offset(args), args)
+        fp_model = fingerprint_model.FingerprintMLP.load(args.fp_model) if args.fp_model else None
+        tier = tier_generator(args.tier, pool_generator, pool_ppm(args), pool_offset(args), args, fp_model)
         if tier is not None:
             generators.append(tier)
         ranker = pool_ranker(
@@ -129,11 +130,12 @@ def cmd_predict(args: argparse.Namespace) -> int:
             pool_offset(args),
             args.ranker,
             args.leader_tau,
-            fp_model=fingerprint_model.FingerprintMLP.load(args.fp_model) if args.fp_model else None,
+            fp_model=fp_model,
             fp_weight=args.fp_weight,
             tier=tier,
+            depth=args.rank_depth,
         )
-    pipeline = IdentifyMolecules(generators=generators, ranker=ranker, max_rank=DUMP_RANK)
+    pipeline = IdentifyMolecules(generators=generators, ranker=ranker, max_rank=args.rank_depth or DUMP_RANK)
     lists = {q.molecule_id: pipeline.candidates_for(q) for q in queries}
     variants = [Variant("main", network_lam=args.network_lam), *(parse_variant(v) for v in args.variant or [])]
     neighbours = network.links(queries) if any(v.network_lam > 0 for v in variants) else {}
@@ -296,24 +298,27 @@ def pool_ranker(
     fp_model: fingerprint_model.FingerprintMLP | None = None,
     fp_weight: float = 0.0,
     tier: TierGenerator | None = None,
+    depth: int | None = None,
 ) -> RankerChain:
     """Rescoring of pool candidates (analogues, then fragments, when their weight > 0), then the tiered merge.
 
     With a tier, every candidate first gets the tier's documentation features (for priors after the ranker).
+    ``depth`` sets the fragment and fingerprint scoring depth and the learned ranker's list length together
+    (default: 100, 200 and ``DUMP_RANK``, as the shipped rankers were trained).
     """
     rankers: list = [TierAnnotator(tier)] if tier is not None else []
     if analog_weight > 0 and index is not None:
         reps = Representatives.build(index, allowed)
         rankers.append(AnalogScorer(index, reps, weight=analog_weight, mass_offset_ppm=mass_offset_ppm))
     if fp_model is not None:  # weight 0 adds the fp_ll feature for the learned ranker only
-        rankers.append(fingerprint_model.FingerprintScorer(fp_model, weight=fp_weight))
+        rankers.append(fingerprint_model.FingerprintScorer(fp_model, weight=fp_weight, top_n=depth or 200))
     if frag_weight > 0:
-        rankers.append(FragmentScorer(weight=frag_weight))
+        rankers.append(FragmentScorer(weight=frag_weight, top_n=depth or 100))
     rankers.append(TieredRanker())
     if learned is not None:
         rankers.append(
             learned_ranker.LearnedRanker(
-                learned_ranker.load(learned), max_candidates=DUMP_RANK, ties=learned_ranker.load_ties(learned)
+                learned_ranker.load(learned), max_candidates=depth or DUMP_RANK, ties=learned_ranker.load_ties(learned)
             )
         )
     if leader_tau is not None:
@@ -322,16 +327,33 @@ def pool_ranker(
 
 
 def tier_generator(
-    root: Path | None, pool: PoolRetrievalGenerator, ppm: float, offset: float, args: argparse.Namespace
+    root: Path | None,
+    pool: PoolRetrievalGenerator,
+    ppm: float,
+    offset: float,
+    args: argparse.Namespace,
+    fp_model: fingerprint_model.FingerprintMLP | None = None,
 ) -> TierGenerator | None:
-    """The PubChem tier generator over ``root`` (``None`` without one); it skips keys the pool can propose."""
+    """The PubChem tier generator over ``root`` (``None`` without one); it skips keys the pool can propose.
+
+    With ``--tier-fp-top-n`` > 0 and a fingerprint model, the tier also proposes the model's best rows outside its
+    documentation shortlist.
+    """
     if root is None:
         return None
+    fp_top_n = getattr(args, "tier_fp_top_n", 0)
+    if fp_top_n > 0 and fp_model is None:
+        raise SystemExit("--tier-fp-top-n needs a fingerprint model (--fp-model, or --fp-models in evaluate)")
     skip = {k for k, ok in zip(pool.pool.keys, pool.proposable, strict=True) if ok}
     config = TierConfig(
-        ppm=ppm, mass_offset_ppm=offset, top_n=args.tier_top_n, popularity=pool.config.weights.popularity
+        ppm=ppm,
+        mass_offset_ppm=offset,
+        top_n=args.tier_top_n,
+        popularity=pool.config.weights.popularity,
+        fp_top_n=fp_top_n,
     )
-    return TierGenerator(PubChemTier.load(root), RdkitKeyer(), config, skip)
+    scorer = fingerprint_model.FingerprintSelector(fp_model) if fp_top_n > 0 and fp_model is not None else None
+    return TierGenerator(PubChemTier.load(root), RdkitKeyer(), config, skip, scorer)
 
 
 def load_external() -> LibraryIndex | None:
@@ -390,6 +412,7 @@ def library_evaluation(
     prior: PriorWeights | None = None,
     pool_max: int = PoolRetrievalConfig().max_candidates,
     tier_args: argparse.Namespace | None = None,
+    depth: int | None = None,
 ) -> tuple[Evaluation, set[str]]:
     """Score library search (and pool retrieval, if given) fold by fold, each fold with its own mask.
 
@@ -399,7 +422,8 @@ def library_evaluation(
     of features, fold, rank and label (key equals the answer), for training a ranker.
     ``pool_ppm`` and ``pool_offset`` set the pool window apart from library search (default: the same).
     ``prior`` replaces the pool's prior weights (default: the defaults with ``popularity_weight``);
-    ``pool_max`` is how many pool candidates, best prior first, go on to rescoring.
+    ``pool_max`` is how many pool candidates, best prior first, go on to rescoring. ``depth`` is the ranking depth
+    (``pool_ranker``) and the dump's list length (default ``DUMP_RANK``).
 
     Returns:
         The evaluation over all molecules and the molecules whose structure keeps library spectra.
@@ -434,11 +458,11 @@ def library_evaluation(
                 hidden,
             )
             generators.append(pool_generator)
+            fp_model = fingerprint_model.FingerprintMLP.load(fp_models / f"fold{fold}.npz") if fp_models else None
             tier = None
             if tier_args is not None and tier_args.tier is not None:
-                tier = tier_generator(tier_args.tier, pool_generator, pool_ppm, pool_offset, tier_args)
+                tier = tier_generator(tier_args.tier, pool_generator, pool_ppm, pool_offset, tier_args, fp_model)
                 generators.append(tier)
-            fp_model = fingerprint_model.FingerprintMLP.load(fp_models / f"fold{fold}.npz") if fp_models else None
             ranker = pool_ranker(
                 frag_weight,
                 analog_weight,
@@ -448,6 +472,7 @@ def library_evaluation(
                 fp_model=fp_model,
                 fp_weight=fp_weight,
                 tier=tier,
+                depth=depth,
             )
         if network_lam > 0:
             pipeline = IdentifyMolecules(generators, ranker)
@@ -455,7 +480,7 @@ def library_evaluation(
         elif dump is None:
             predictions |= IdentifyMolecules(generators, ranker)(queries)
         else:
-            wide = IdentifyMolecules(generators, ranker, max_rank=DUMP_RANK)
+            wide = IdentifyMolecules(generators, ranker, max_rank=depth or DUMP_RANK)
             for q in queries:
                 ranked = wide.candidates_for(q)
                 predictions[q.molecule_id] = [c.smiles for c in ranked[:MAX_RANK]] or [wide.fallback_smiles]
@@ -519,6 +544,7 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
                 prior_weights(args),
                 args.pool_max,
                 args,
+                args.rank_depth,
             )
             elapsed = time.time() - began
             if dump is not None:
@@ -694,6 +720,18 @@ def add_tier_arguments(p: argparse.ArgumentParser) -> None:
     """PubChem tier options (with --pool)."""
     p.add_argument("--tier", type=Path, help="PubChem tier folder: add its best-documented structures (with --pool)")
     p.add_argument("--tier-top-n", type=int, default=TierConfig().top_n, help="tier candidates per molecule")
+    p.add_argument(
+        "--tier-fp-top-n",
+        type=int,
+        default=0,
+        help="also the fingerprint model's best tier rows outside the documentation shortlist (0 = off)",
+    )
+    p.add_argument(
+        "--rank-depth",
+        type=int,
+        help="candidates per molecule that reach the ranker, and the fragment / fingerprint scoring depth "
+        "(default 200, 100, 200 as the shipped rankers were trained)",
+    )
 
 
 def add_search_arguments(p: argparse.ArgumentParser) -> None:

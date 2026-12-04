@@ -21,7 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
-from casmi.application.ports import StructureKeyer
+from casmi.application.ports import StructureKeyer, StructureScorer
 from casmi.domain.adducts import TEST_ADDUCTS
 from casmi.domain.candidates import Candidate
 from casmi.domain.spectrum import MoleculeQuery
@@ -91,6 +91,8 @@ class TierConfig:
         top_n: Candidates kept per molecule, best documented first.
         popularity: Prior weight per unit of documentation (the candidate's first-pass score).
         mass_error: Prior penalty per ppm of mass error.
+        fp_top_n: With a structure scorer, also the best rows by its score outside the documentation shortlist
+            (0 = off).
     """
 
     ppm: float = 7.0
@@ -98,6 +100,7 @@ class TierConfig:
     top_n: int = 100
     popularity: float = 0.1
     mass_error: float = 0.05
+    fp_top_n: int = 0
 
 
 class TierGenerator:
@@ -113,6 +116,9 @@ class TierGenerator:
         config: Window, shortlist and prior.
         skip_keys: Keys another generator already proposes (the candidate pool); rows with these standard keys are
             not proposed again.
+        scorer: Scores window rows by the spectrum (the A5 fingerprint model). With it and ``config.fp_top_n`` > 0,
+            the generator also proposes the best-scored rows outside the documentation shortlist, and every tier
+            candidate carries ``fp_ll`` and its window ranks ``tier_fp_rank`` and ``tier_doc_rank``.
     """
 
     source = "pool"
@@ -123,11 +129,13 @@ class TierGenerator:
         keyer: StructureKeyer,
         config: TierConfig = TierConfig(),
         skip_keys: Collection[str] = (),
+        scorer: StructureScorer | None = None,
     ) -> None:
         self.tier = tier
         self.keyer = keyer
         self.config = config
         self.skip = set(skip_keys)
+        self.scorer = scorer
 
     def rows(self, query: MoleculeQuery) -> dict[int, float]:
         """Tier rows in the window of any of the query's spectra, with their smallest mass error (ppm)."""
@@ -148,7 +156,10 @@ class TierGenerator:
         return errors
 
     def generate(self, query: MoleculeQuery) -> list[Candidate]:
-        """Up to ``top_n`` tier structures, best documented first, minus the skipped keys."""
+        """Up to ``top_n`` tier structures, best documented first, plus the scorer's best ``fp_top_n`` of the rest.
+
+        Skipped keys are left out of both shortlists.
+        """
         errors = self.rows(query)
         if not errors:
             return []
@@ -158,12 +169,21 @@ class TierGenerator:
         rows = rows[keep]
         if rows.size == 0:
             return []
+        c = self.config
         pop = self.tier.popularity(rows)
         err = np.array([errors[r] for r in rows.tolist()])
-        order = np.lexsort((err, -pop))[: self.config.top_n]
-        c = self.config
+        doc_order = np.lexsort((err, -pop))
+        chosen = doc_order[: c.top_n].tolist()
+        fp = doc_rank = fp_rank = None
+        if self.scorer is not None and c.fp_top_n > 0:
+            fp = np.asarray(self.scorer.scores(query, [self.tier.smiles(int(r)) for r in rows.tolist()]), dtype=float)
+            fp_order = np.lexsort((err, -fp))
+            outside = np.ones(rows.size, dtype=bool)
+            outside[chosen] = False
+            chosen += [i for i in fp_order.tolist() if outside[i] and np.isfinite(fp[i])][: c.fp_top_n]
+            doc_rank, fp_rank = _ranks(doc_order), _ranks(fp_order)
         out = []
-        for i in order.tolist():
+        for i in chosen:
             row = int(rows[i])
             smiles = self.tier.smiles(row)
             key = self.keyer.key(smiles)
@@ -180,9 +200,21 @@ class TierGenerator:
                 "tier_popularity": float(pop[i]),
                 "tier_np_bits": float(bits),
             }
+            if fp is not None and doc_rank is not None and fp_rank is not None:
+                features["tier_doc_rank"] = float(doc_rank[i])
+                features["tier_fp_rank"] = float(fp_rank[i])
+                if np.isfinite(fp[i]):
+                    features["fp_ll"] = float(fp[i])
             score = c.popularity * float(pop[i]) - c.mass_error * float(err[i])
             out.append(Candidate(smiles, key, score, self.source, features))
         return out
+
+
+def _ranks(order: np.ndarray) -> np.ndarray:
+    """1-based rank of each position, given the positions sorted best first."""
+    ranks = np.empty(order.size, dtype=np.int64)
+    ranks[order] = np.arange(1, order.size + 1)
+    return ranks
 
 
 class TierAnnotator:
