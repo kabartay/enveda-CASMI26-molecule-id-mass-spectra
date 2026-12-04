@@ -456,6 +456,7 @@ def library_evaluation(
                     max_candidates=pool_max,
                 ),
                 hidden,
+                {q.molecule_id for q in queries} if protocol == "outside" else (),
             )
             generators.append(pool_generator)
             fp_model = fingerprint_model.FingerprintMLP.load(fp_models / f"fold{fold}.npz") if fp_models else None
@@ -819,9 +820,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--query-lib", action="append", help="library the queries come from (repeatable)")
     p.add_argument(
         "--protocol",
-        choices=["class1", "disjoint"],
+        choices=["class1", "disjoint", "outside"],
         default="class1",
-        help="class1 hides only the query libraries' spectra of the fold; disjoint hides the fold's structures",
+        help="class1 hides only the query libraries' spectra of the fold; disjoint hides the fold's structures; "
+        "outside also removes the fold's answers from the pool (only the PubChem tier can propose them)",
     )
     p.add_argument(
         "--hide-lib", action="append", help="also hide this library's spectra of the fold (class1; repeatable)"

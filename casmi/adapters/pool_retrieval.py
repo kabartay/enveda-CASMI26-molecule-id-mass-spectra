@@ -185,6 +185,8 @@ class PoolRetrievalGenerator:
         hidden_keys: Keys held out for validation. They lose their training spectra (so the
             ``measured`` prior and the training-only entries go); a hidden key still in COCONUT stays
             proposable, as a class-2 test molecule would be.
+        excluded_keys: Keys never proposed, whatever source holds them: validation answers made to look like
+            test molecules outside the pool, which only a further generator (the PubChem tier) can propose.
     """
 
     source = "pool"
@@ -194,6 +196,7 @@ class PoolRetrievalGenerator:
         pool: CandidatePool,
         config: PoolRetrievalConfig = PoolRetrievalConfig(),
         hidden_keys: Collection[str] = (),
+        excluded_keys: Collection[str] = (),
     ) -> None:
         self.pool = pool
         self.config = config
@@ -204,6 +207,9 @@ class PoolRetrievalGenerator:
             self.n_train[mask] = 0.0
         external = pool.in_coconut if pool.in_pubchemlite is None else pool.in_coconut | pool.in_pubchemlite
         self.proposable = external | (self.n_train > 0)
+        if excluded_keys:
+            excluded = set(excluded_keys)
+            self.proposable &= ~np.fromiter((k in excluded for k in pool.keys), bool, len(pool))
 
     def prior(self, i: int, mass_error_ppm: float) -> float:
         """Spectrum-free score of pool entry ``i`` at the given mass error."""

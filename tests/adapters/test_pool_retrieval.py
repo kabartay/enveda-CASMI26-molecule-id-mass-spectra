@@ -85,6 +85,12 @@ def test_hidden_structure_in_coconut_stays_without_measured_prior(pool: Candidat
     assert hidden["BOTH"].score == pytest.approx(open_["BOTH"].score - PoolRetrievalConfig().weights.measured)
 
 
+def test_excluded_key_is_never_proposed_even_from_coconut(pool: CandidatePool) -> None:
+    gen = PoolRetrievalGenerator(pool, hidden_keys={"BOTH"}, excluded_keys={"BOTH", "NPONLY"})
+    assert {c.key for c in gen.generate(_query([100.0]))} == {"TRAIN"}
+    assert not any(ok for k, ok in zip(pool.keys, gen.proposable, strict=True) if k in {"BOTH", "NPONLY"})
+
+
 def test_unknown_adduct_gives_nothing(pool: CandidatePool) -> None:
     s = Spectrum("x", np.array([100.0]), np.array([1.0]), H.ion_mz(MASS), "[M+X]+", "positive")
     assert PoolRetrievalGenerator(pool).generate(MoleculeQuery("q", (s,))) == []
