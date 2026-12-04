@@ -2,8 +2,8 @@
 # add-fp-tier 3.1: ranker trained with fingerprint-selected PubChem tier candidates at ranking depth 300.
 # Three protocols on np-examples (5 folds): class1, disjoint, and outside (the fold's answers removed from the pool,
 # so only the tier can propose them, as for a test molecule outside our pool). Same pool settings, A5 fold models
-# and ordinal ties as ranker-noprior-fp2; the documentation features (tier_popularity, tier_doc_rank, tier_np_bits)
-# are dropped with the other fame features, since np-examples answers are studied compounds.
+# and ordinal ties as ranker-noprior-fp2. The tier's documentation columns (tier_popularity, tier_doc_rank) are not
+# ranker features (learned_ranker.BASE_FEATURES), so the fame trap stays closed; fp_ll is, with its rank and gap.
 # Compares on the shared molecules: c1+d against mix-fp2-noprior, c1 alone (must not lose), and reports outside.
 # Writes data/cache/ranker-fptier. Heavy: check memory_pressure first (one pass peaks at about 7.4 GB).
 set -uo pipefail
@@ -15,8 +15,7 @@ F="--fold 0 --fold 1 --fold 2 --fold 3 --fold 4"
 ALL="--pool --pool-ppm 7 --pool-offset 1.5 --analog-weight 1 --frag-weight 1 --pubchemlite --popularity-weight 0.1 --external"
 TIER="--tier data/external/pubchem-tier --tier-top-n 100 --tier-fp-top-n 100 --rank-depth 300"
 DROP="--drop-feature score --drop-feature pool_popularity --drop-feature pool_n_entries
-  --drop-feature pool_annotation_level --drop-feature pool_annotation_types --drop-feature pool_in_pubchemlite
-  --drop-feature tier_popularity --drop-feature tier_doc_rank --drop-feature tier_np_bits"
+  --drop-feature pool_annotation_level --drop-feature pool_annotation_types --drop-feature pool_in_pubchemlite"
 export VECLIB_MAXIMUM_THREADS=6 OMP_NUM_THREADS=6
 {
   for proto in class1 disjoint outside; do

@@ -11,7 +11,7 @@
 
 ## 3. Ranker
 
-- [ ] 3.1 Dumps (class1, disjoint, outside), ranker trained on them without documentation features, compare c1+d against mix-fp2-noprior; class 1 does not lose. Verify: `scripts/experiments/fp_tier_ranker.sh`, `runs/fp-tier-ranker.log`
+- [x] 3.1 Dumps (class1, disjoint, outside), ranker trained on them without documentation features, compare c1+d against mix-fp2-noprior; class 1 does not lose. Verify: `scripts/experiments/fp_tier_ranker.sh`, `runs/fp-tier-ranker.log` (2026-12-05: c1+d -0.0134, CI -0.0306 to +0.0024; class1 -0.0128, CI -0.0289 to +0.0018; outside 0.836; in-pool loss not significant, gain only measurable on the LB)
 
 ## 4. Kaggle
 
