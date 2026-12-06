@@ -30,14 +30,15 @@
 # ## Where this stands
 #
 # - **Score.** This notebook scores **0.289** on the public LB. The same pipeline with an earlier, weaker fingerprint
-#   model scored 0.290. Public notebooks are at 0.495-0.498 and the top of the board above 0.55, so this is not a
-#   top-scoring notebook.
+#   model scored 0.290. On 6 December the public notebooks reach 0.517-0.526 (one lineage, built on V66AG with
+#   ICEBERG/GLACIER forward simulation) and the top of the board 0.575, so this is not a top-scoring notebook.
 # - **What it is instead.** A pipeline written from scratch that runs on CPU, built from the competition data inside
 #   the run, with every component measured on the same check before it was kept. The findings below cost us
 #   submissions; they may save you some.
-# - **Known gaps.** Candidates come from PubChemLite (469,602 structures), not PubChem: a PubChem-scale tier added
-#   without retraining the ranker lost 0.060 (Finding 4). No forward simulation (ICEBERG, GLACIER). These are
-#   where the distance to 0.49 most likely is.
+# - **Known gaps.** Candidates come from PubChemLite (469,602 structures), not PubChem: a PubChem-scale tier lost
+#   0.060 without retraining the ranker and 0.043 with a ranker trained on tier answers (Findings 4 and 6). No
+#   forward simulation (ICEBERG, GLACIER), which the 0.52 notebooks use to order isomers. These are where the
+#   distance to 0.52 most likely is.
 #
 # All numbers below are our own measurements. "Offline" means our check: 250 queries whose structure also has
 # spectra from another library in the training data ("class 1"), and 250 queries whose structure is hidden from the
@@ -115,15 +116,16 @@
 # | 0.15 x PubChemLite popularity added on ranks 2-25, rank 1 kept | 0.283 |
 # | in-test molecular network (lambda 0.35) on the top 25 | 0.291 |
 # | 100 candidates per molecule added from a PubChem-scale tier, ranker not retrained | 0.229 |
+# | that tier plus 100 chosen by the fingerprint network, ranker trained on tier answers (Finding 6) | 0.246 |
 #
 # - Pinning strong library matches at rank 1 changed nothing: the ranker already puts them first.
 # - Everything after the ranker moved the score by -0.006 to +0.002. Finishing will not close the gap to 0.49.
 # - The PubChem-scale tier lost 0.060. On the visible test, where library matches hold rank 1, it changed rank 1 in
 #   only 2 of 400 lists, so a local run could not show the loss. Most hidden-test molecules lack a library match,
 #   and there a ranker that never saw these candidates in training is most likely what moved rank 1. Retrained with
-#   them, the ranker gained +0.0036 offline (95% CI -0.0095 to +0.0170, two of five folds lose), not enough to
-#   try again. Never ship a candidate source the ranker was not trained on, and do not judge one on the visible
-#   test.
+#   them, the ranker gained +0.0036 offline (95% CI -0.0095 to +0.0170, two of five folds lose), but that check
+#   could not see the tier at all (Finding 6). Never ship a candidate source the ranker was not trained on, and do
+#   not judge one on the visible test.
 
 # %% [markdown]
 # ## Finding 5: a better library score that the ranker does not need
@@ -133,6 +135,27 @@
 # the ranker retrained on their scores, neither held up on the mixed check (0.821 with this notebook's settings):
 # entropy +0.008 (95% CI -0.004 to +0.020, two of five folds lose), averaging -0.010 (every fold loses). The ranker
 # already recovers what a better library score gives. Judge a change after the ranker, retrained, not before it.
+
+# %% [markdown]
+# ## Finding 6: count the answers your check lets a new source propose
+#
+# The PubChem-scale tier only adds structures that are not already in our candidate pool. Every answer in our
+# check is a training structure, so it is already in the pool: the disjoint check held **no** tier answers, and the
+# ranker retrained in Finding 4 never saw a correct tier candidate. Its +0.0036 measured nothing about the tier.
+#
+# - **Fix: an "outside" check.** Remove each fold's answers from the pool, so that only the tier can propose them.
+#   Then 239 of 250 answers come from the tier.
+# - **Choosing tier rows.** Ordered by documentation (PubChem substance and literature counts), the tier's top 100
+#   held the answer for 84.0% of queries; adding the fingerprint network's top 100 of the rest raised that to 90.0%
+#   (every fold gains).
+# - **Ranker trained on class 1 + disjoint + outside.** On the outside check it scores 0.836, where a pool-only
+#   pipeline scores 0 by construction. On molecules whose answer is in the pool it lost 0.013 (95% CI -0.031 to
+#   +0.002, every fold loses); about two thirds of that comes from the 200 extra distractors per molecule.
+# - **Public LB 0.246**: better than the untrained tier (0.229), still 0.043 below this notebook. The outside score
+#   did not transfer: held-out answers are studied compounds that documentation already ranks well (Finding 1),
+#   which the hidden answers are not.
+#
+# Before judging a candidate source offline, count how many answers in your check it can propose at all.
 
 # %%
 import glob
