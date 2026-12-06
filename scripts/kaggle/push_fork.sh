@@ -24,7 +24,7 @@ until kaggle kernels status "$kernel" 2>/dev/null | grep -q -E "COMPLETE|ERROR|C
 kaggle kernels status "$kernel" 2>/dev/null | grep -q COMPLETE || { echo "commit run of v$version failed" >&2; exit 1; }
 out_dir=runs/fork-output/$(basename "$kernel")-v$version
 mkdir -p "$out_dir"
-kaggle kernels output "$kernel" -p "$out_dir" --file-pattern 'submission\.csv' >/dev/null 2>&1 || true
+kaggle kernels output "$kernel" -p "$out_dir" --file-pattern '^submission\.csv$' >/dev/null 2>&1 || true
 rows=$(($(wc -l < "$out_dir/submission.csv") - 1))
 [ "$rows" -eq 400 ] || { echo "submission.csv has $rows rows, expected 400" >&2; exit 1; }
 kaggle competitions submit -c "$COMP" -k "$kernel" -v "$version" -f submission.csv -m "$message (v$version)" 2>&1 \
