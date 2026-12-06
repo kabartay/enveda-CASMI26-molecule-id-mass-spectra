@@ -20,7 +20,7 @@ import sys
 import time
 
 INPUT = "/kaggle/input"
-RANKER = "ranker-fptier"  # a casmi-extra directory: ranker-noprior(-fp, -fp2), ranker-c300(np)
+RANKER = "ranker-noprior-fp2"  # a casmi-extra directory: ranker-noprior(-fp, -fp2), ranker-c300(np)
 FP_MODEL = "fp_models/h2048s005-e120.npz"  # A5 fp_ll feature (weight 0), for a ranker trained with it; None otherwise
 # Pool prior and list length the ranker was trained with. v3-v5 (default, best public LB): popularity 0.1, 100 kept.
 # v6 / v7: ["--popularity-weight", "0", "--prior", "np_likeness=0", "--prior", "annotation=0", "--prior", "entries=0",
@@ -28,13 +28,13 @@ FP_MODEL = "fp_models/h2048s005-e120.npz"  # A5 fp_ll feature (weight 0), for a 
 POOL_PRIOR = ["--popularity-weight", "0.1"]
 # Finishing variant written as submission.csv (casmi.application.finishing): "" keeps the pipeline's own list, e.g.
 # "lead80:tau=0.8" pins a library match with cosine >= 0.8 at rank 1, ":tail=0.15" adds a ranks 2-25 prior.
-VARIANT = ""
+VARIANT = "net35:lam=0.35"
 # PubChem tier (dmitriigluzdov/casmi26-pubchem-popularity-prior, attached): best-documented structures per molecule.
-TIER_TOP_N = 100  # 0 = off
+TIER_TOP_N = 0  # 0 = off
 # With the tier: also the fingerprint model's best rows outside the documentation shortlist (needs FP_MODEL), and the
 # ranking depth the ranker was trained with (ranker-fptier: TIER_FP_TOP_N 100, RANK_DEPTH 300). 0 / None = off.
-TIER_FP_TOP_N = 100
-RANK_DEPTH = 300
+TIER_FP_TOP_N = 0
+RANK_DEPTH = None
 # The commit run sees the visible test (copies of training spectra): its score means nothing, so it writes the sample
 # submission in seconds. Kaggle's scoring rerun swaps in the hidden test, whose ids differ, and runs the full pipeline.
 FAST_COMMIT = True

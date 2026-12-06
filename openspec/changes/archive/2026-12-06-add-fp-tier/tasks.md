@@ -15,8 +15,8 @@
 
 ## 4. Kaggle
 
-- [ ] 4.1 Submission notebook constants; private upload of the ranker; owner-approved arm(s); public LB in `docs/DESIGN.md`
+- [x] 4.1 Submission notebook constants; private upload of the ranker; owner-approved arm(s); public LB in `docs/DESIGN.md` (2026-12-06: v13 public 0.246 against net35 0.291; line stopped, constants reset to net35)
 
 ## 5. Documentation
 
-- [ ] 5.1 DESIGN.md results and findings; SUBMISSION.md settings
+- [x] 5.1 DESIGN.md results and findings; SUBMISSION.md settings (2026-12-06: results row and finding recorded)
