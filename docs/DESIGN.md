@@ -557,3 +557,4 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
 - Per-library cache files to cut the 4.8 GB streaming peak.
 - spectrum_mean aggregation: best MRR in the first sweep but not adopted; re-test once there are more
   test-like queries (e.g. as a re-ranker feature rather than the score).
+- 2026-12-06: final picks (owner): net35 (submission 58952651, public 0.291) and v8 (58701248, 2026-11-22, public 0.289). No further LB arms. The CLI cannot select finals; the owner marks both on the Submissions page.
