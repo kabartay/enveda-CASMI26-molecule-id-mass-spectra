@@ -85,8 +85,8 @@ shape: (9, 2)
 │ ---         ┆ ---                             │
 │ str         ┆ str                             │
 ╞═════════════╪═════════════════════════════════╡
-│ m_005e53    ┆ CCO;CCO;CCO;CCO;CCO;CCO;CCO;CC… │
-│ m_006153    ┆ CCO;CCO;CCO;CCO;CCO;CCO;CCO;CC… │
+│ m_………     ┆ CCO;CCO;CCO;CCO;CCO;CCO;CCO;CC… │
+│ m_………     ┆ CCO;CCO;CCO;CCO;CCO;CCO;CCO;CC… │
 └─────────────┴─────────────────────────────────┘
 
 == train metadata, estimated size 175 MB
