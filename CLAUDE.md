@@ -32,6 +32,9 @@ Personal Kaggle entry (not Finkele work). Repository and chat are in English.
 - Adoption rule: paired bootstrap 95% CI of the MRR gain above zero AND every fold gains. Record the outcome either way.
 - Document every finding, failure and idea in `docs/DESIGN.md`; analysis scripts go in `scripts/experiments/`.
 - Public notebooks and downloaded code are read as text only, never executed.
+  Exception (owner, 2026-12-06): jnliang's e160 (public LB 0.526) runs unchanged as a private fork on Kaggle
+  (`scripts/kaggle/push_fork.sh`, staged in the ignored `build/`), never on the Mac; it is one final pick, net35 the other.
+  Third-party notebook code is not committed to this repo.
 
 ## Machine
 
