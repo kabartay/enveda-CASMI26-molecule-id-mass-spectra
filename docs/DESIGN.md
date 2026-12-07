@@ -608,3 +608,13 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   and the pc store's 105,875,489 rows equal the row count of our PubChem tier (dmitriigluzdov/casmi26-pubchem-popularity-prior, also an
   e160 input). INFERRED: precomputed FPNet fingerprints for every tier and VT row, so FPNet can score whole mass windows instead of a
   shortlist. Whether e160 scores only a shortlist is being checked in its decoded code.
+- 2026-12-07: e160's PubChem and VT channels, read from its decoded frozen 0.465 notebook (text only; agent report, code-cited):
+  the hypothesis "e160 scores only a documentation shortlist" is REFUTED. PubChem: whole tier window (+-10 ppm), pass 1 scores every
+  row on the ECFP4 block of the selected bits and keeps the top 5,000; pass 2 computes the full 10,226-bit fingerprint for those plus
+  200 by documentation prior, re-orders by z(fit) + 0.15 x documentation/NP/LOTUS prior, proposes the top 25 outside the pool; the
+  delta and growth PubChem stores are unioned in. VT: full fingerprint for every window row (-3.0 to +4.6 ppm), top 50, at most one
+  VT answer merged. Fingerprints are computed with RDKit at run time (4 h PubChem timeout, VT budget 6,000 s); only the 0.71M pool is
+  precomputed. So iglovikov's precomputed stores buy speed and at most recall below rank 5,000 of the ECFP4 pre-score; the gold gap
+  is model quality, not coverage. guiwuer's DreaMS notebooks (DreaMS 1024-d embeddings, block-cosine reorder) claim 0.524 at most.
+  Verdict: no cheap lever on top of e160 is left; a stronger spectrum-to-fingerprint model is the only route found, and nothing here
+  validates one offline against the hidden weak group.
