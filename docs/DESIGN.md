@@ -603,3 +603,8 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   documentation even here. Dmitrii's fold-safe FPNet ranks 68% of held-out molecules first (33% never-seen NPs); our A5 is not stronger.
   The gold-zone gap (iglovikov: 10,232-bit fingerprints of all tier and VT rows) points at a much stronger spectrum-to-fingerprint model,
   which this probe cannot validate offline and the remaining week cannot build and LB-test with confidence.
+- 2026-12-07: iglovikov's stores use FPNet's bit set (MEASURED): `fp_bits` sha256 c3869e86... equals the sha256 of `fp_bits.npy`
+  in dmitriigluzdov/casmi26-fold-safe-fpnet (10,226 selected bits, padded to 1,279 bytes per row; source ahmedberatozer/casmi26-v2-pool),
+  and the pc store's 105,875,489 rows equal the row count of our PubChem tier (dmitriigluzdov/casmi26-pubchem-popularity-prior, also an
+  e160 input). INFERRED: precomputed FPNet fingerprints for every tier and VT row, so FPNet can score whole mass windows instead of a
+  shortlist. Whether e160 scores only a shortlist is being checked in its decoded code.
