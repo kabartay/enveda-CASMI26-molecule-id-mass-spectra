@@ -628,3 +628,17 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   Both scored, so their private scores are fixed and no runtime risk remains. They share the e160 lineage, so the pair hedges only the
   public-tuned AS355 knobs, not the method.
 - 2026-12-07: owner marked the final picks on the Submissions page: e160 fork 59451947 and e159 fork 59469607.
+- 2026-12-07: owner chose the "weak rank-1 fork" route (CLAUDE.md): one modified e160 fork changing only the weak group's rank 1
+  by collision-energy-matched merged library matching (the idea of Rishabh Bafna's public v11 MergedLib, read as text; its saved
+  notebook has no outputs, so its in-run validation is not visible). Checked first on held-out np-examples
+  (`scripts/experiments/merged_lib_probe.py`, MEASURED, 250 queries, our cosine; per candidate and adduct, library spectra whose
+  energies lie inside the query's range +-10 eV are merged on a 0.01 Da grid, else all of them; promotion when the merged top 1
+  differs from the single-spectrum leader, scores >= threshold and beats the leader's merged score by 0.10;
+  `runs/merged_lib_probe*.log`):
+  - class 1 (own np-examples spectra hidden): 23 weak; single-spectrum top 1 right for 20, merged top 1 right for 14. Promotions at
+    thresholds 0.50 / 0.60 / 0.70: 3 / 2 / 1, right 0 / 0 / 0, displacing a right leader 2 / 1 / 1; none at >= 0.75.
+  - class 2 (all spectra of the answer hidden): 84 weak; promotions at 0.50 / 0.60: 5 / 2, all wrong (in e160 they would displace
+    a rank 1 from another channel); none at >= 0.70.
+  Verdict: FALSIFIED, no fork pushed, no GPU or submission spent. Merged matching is worse than single-spectrum matching here, and
+  the class-1 weak ceiling is 3 molecules of 250. A v11-style calibration (precision >= 0.80) would find no threshold and leave
+  e160 unchanged, so the fork would rescore 0.526. INFERRED limit: v11 adds a neutral-loss cosine, not measured here.

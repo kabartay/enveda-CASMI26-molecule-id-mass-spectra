@@ -35,6 +35,9 @@ Personal Kaggle entry (not Finkele work). Repository and chat are in English.
   Exception (owner, 2026-12-06): jnliang's e160 and e159 (public LB 0.526) run unchanged as private forks on Kaggle
   (`scripts/kaggle/push_fork.sh`, staged in the ignored `build/`), never on the Mac; they are the two final picks
   (both scored public 0.526 on 2026-12-07). Push a fork only on the owner's go for a GPU slot.
+  Owner, 2026-12-07 ("Weak rank-1 fork"): one modified e160 fork may change rank 1 for the weak group only
+  (collision-energy-matched merged library matching), checked on held-out np-examples first; T4 runs and up to 3 LB
+  submissions approved; it replaces e159 as pick 2 only if public >= 0.527 and the held-out check gains.
   Third-party notebook code is not committed to this repo.
 
 ## Machine
