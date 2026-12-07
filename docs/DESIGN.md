@@ -623,3 +623,7 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   STRAT weak 270 of 400 (changed 0 in the commit run), compliance step excludes the 117 GNPS-NIST14-MATCHES rows (0 used). The output
   listing failed again (no submission.csv fetched), so `push_fork.sh` stopped before submitting; submitted by hand from the log check
   as 59469607 at 02:11 UTC (pending). `push_fork.sh` now falls back to the run log's "SUBMISSION READY ... rows N" line.
+- 2026-12-07: e159 fork submission 59469607 scored public LB 0.526 (MEASURED; watcher saw it COMPLETE by 09:37 UTC, under 7 h 26 min
+  after submission), equal to e160 on the public board. Finals: e160 fork (59451947) and e159 fork (59469607); net35 is no longer a pick.
+  Both scored, so their private scores are fixed and no runtime risk remains. They share the e160 lineage, so the pair hedges only the
+  public-tuned AS355 knobs, not the method.

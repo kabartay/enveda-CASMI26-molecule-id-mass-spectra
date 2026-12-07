@@ -34,7 +34,7 @@ Personal Kaggle entry (not Finkele work). Repository and chat are in English.
 - Public notebooks and downloaded code are read as text only, never executed.
   Exception (owner, 2026-12-06): jnliang's e160 and e159 (public LB 0.526) run unchanged as private forks on Kaggle
   (`scripts/kaggle/push_fork.sh`, staged in the ignored `build/`), never on the Mac; they are the two final picks
-  (net35 stays pick 2 until the e159 fork scores). Push a fork only on the owner's go for a GPU slot.
+  (both scored public 0.526 on 2026-12-07). Push a fork only on the owner's go for a GPU slot.
   Third-party notebook code is not committed to this repo.
 
 ## Machine
