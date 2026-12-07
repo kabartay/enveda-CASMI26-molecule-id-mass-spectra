@@ -627,3 +627,4 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   after submission), equal to e160 on the public board. Finals: e160 fork (59451947) and e159 fork (59469607); net35 is no longer a pick.
   Both scored, so their private scores are fixed and no runtime risk remains. They share the e160 lineage, so the pair hedges only the
   public-tuned AS355 knobs, not the method.
+- 2026-12-07: owner marked the final picks on the Submissions page: e160 fork 59451947 and e159 fork 59469607.
