@@ -618,3 +618,4 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   is model quality, not coverage. guiwuer's DreaMS notebooks (DreaMS 1024-d embeddings, block-cosine reorder) claim 0.524 at most.
   Verdict: no cheap lever on top of e160 is left; a stronger spectrum-to-fingerprint model is the only route found, and nothing here
   validates one offline against the hidden weak group.
+- 2026-12-07: owner decision: stop here. Finals are the e160 fork (0.526) and the e159 fork once it scores; no further training or GPU work.
