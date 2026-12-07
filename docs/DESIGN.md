@@ -570,3 +570,24 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
 - 2026-12-06: read `inversion/casmi-denovo-tutorial-notebook` (text only, not run; GPU T4, no datasets). A de novo baseline: transformer encoder over peaks (sinusoidal m/z embedding, MAX_LEN 128 most intense peaks) and a 6-layer BPE-SMILES decoder (768 wide, 12 heads), trained 1 epoch on a 200k-spectrum cap (~22 min on T4 by its own comment), checkpointed on validation Tanimoto. Predicts 25 sampled SMILES per spectrum, pools a molecule's spectra, drops unparsable, dedupes on InChIKey first block, ranks by generation score. No precursor-mass or formula filter and no library candidates. The saved version has no outputs and states no score. Not adopted: both final picks are the e160/e159 forks run unchanged, and a de novo list could only help molecules outside every candidate list, which is not measured; the one place it would fit is as a filler after a library list, gated on exact precursor mass.
 - 2026-12-07: e160 fork submission 59451947 scored public LB 0.526 (MEASURED; same as jnliang's public e160, so the fork reproduces). Scored by 2026-12-07 00:41 UTC at the latest, under 7 h 21 min after submission. It is final pick 1; net35 (0.291) stays pick 2 until the e159 fork scores. e159 fork v1 pushed 21:02 UTC on 2026-12-06 and still QUEUED for a T4 at 00:41 UTC.
 - 2026-12-07: public LB rank with the e160 fork: 375th (owner, from the leaderboard page). Many entries sit on the public 0.526 notebooks; ties are ordered by submission time, so this rank says little about the private board. At 01:10 UTC no account kernel used a GPU (santa26-d2-2 complete, d2c-1..4 are CPU, tpu-6 cancelled), yet the e159 fork was still QUEUED: Kaggle is short of T4s, not our slots.
+- 2026-12-07: private-safety of the e160 pick (MEASURED from the public leaderboard CSV at 01:12 UTC, 7,020 teams; the rest INFERRED):
+  (1) the scoring rerun writes one submission over the whole hidden test, so its private score already exists and no runtime risk is left;
+  (2) the board is a crowd on one lineage: 0.524 x527, 0.525 x52, 0.526 x253, 0.527 x47, then thinning to 0.575 (2 teams); 406 teams at >= 0.526;
+  (3) ~400 hidden molecules and an unstated split: at ~200 public molecules and a per-molecule RR sd near 0.45 the public SE is ~0.03,
+  so 0.524-0.530 variants are not distinguishable and public-tuned knobs (STRAT 0.825, KEEP1, neighbours 12) carry winner's-curse risk;
+  (4) identical files get identical private scores and ties go to the earlier submission, so our late copy sits at the bottom of the
+  0.526 block. Medal lines at 7,020 teams: gold ~24, silver ~351, bronze ~702. A pick that differs only by public-tuned knobs (e159,
+  kozykappa's TOP_NEIGHBOURS 12, rishabh v10) is a weak hedge; a pick that changes ranks for a principled, held-out-validated reason is the
+  only way out of the block.
+- 2026-12-07: newer public notebooks read as text: kozykappa 0.527 = e160 with analog TOP_NEIGHBOURS 8 -> 12 ("+0.001 on three bases");
+  guiwuer kz536, matterhorn NextGen, rishabh "skip weak sims" all e160-lineage late-stage edits. Rishabh v11 adds MergedLib: library
+  spectra merged over the query's collision energies for weak molecules, self-validated on held-out np-examples inside the run. Measured
+  here: 298 of 1,213 visible-test spectra (25%) are merged [20,40,60] eV acquisitions; np-examples has 2-5 energies on 411 of 1,184.
+  Rishabh's notes: public probes put almost all of the weak group's score at rank 1 (ranks 2-25 about 0.001), weak group 270 of 400.
+- 2026-12-07: iglovikov (gold zone) public datasets, read from manifests and one small array (INFERRED where stated):
+  `casmi26-pubchem-fp` holds 105,875,489 PubChem structures x 1,279 bytes (10,232 selected fingerprint bits, RDKit 2026.03.3), 135 GB,
+  plus "delta" 36,303 and "growth" 11,177 rows; `casmi26-vt-fp` holds 47,702,392 rows (the 47.7M one-step virtual natural products of
+  the public tier). The second number per store divided by rows is ~52 (pc) and ~68 (vt) bytes, consistent with a SMILES store that is
+  not published (its hash `chem` is listed). INFERRED: the gold approach scores fingerprint predictions from spectra against all of PubChem
+  plus the virtual NP tier, i.e. candidate coverage for classes 2-3 beyond libraries. The datasets alone are not usable: no structure
+  identities, no bit definition beyond a hash, no model, licence unknown.
