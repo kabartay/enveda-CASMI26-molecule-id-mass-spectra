@@ -619,3 +619,7 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   Verdict: no cheap lever on top of e160 is left; a stronger spectrum-to-fingerprint model is the only route found, and nothing here
   validates one offline against the hidden weak group.
 - 2026-12-07: owner decision: stop here. Finals are the e160 fork (0.526) and the e159 fork once it scores; no further training or GPU work.
+- 2026-12-07: e159 fork v1 commit run (T4, 2,776 s, MEASURED from the log): queued 21:02-~01:30 UTC for a T4; submission 400 rows,
+  STRAT weak 270 of 400 (changed 0 in the commit run), compliance step excludes the 117 GNPS-NIST14-MATCHES rows (0 used). The output
+  listing failed again (no submission.csv fetched), so `push_fork.sh` stopped before submitting; submitted by hand from the log check
+  as 59469607 at 02:11 UTC (pending). `push_fork.sh` now falls back to the run log's "SUBMISSION READY ... rows N" line.
