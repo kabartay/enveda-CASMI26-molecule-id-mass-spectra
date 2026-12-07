@@ -591,3 +591,15 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   not published (its hash `chem` is listed). INFERRED: the gold approach scores fingerprint predictions from spectra against all of PubChem
   plus the virtual NP tier, i.e. candidate coverage for classes 2-3 beyond libraries. The datasets alone are not usable: no structure
   identities, no bit definition beyond a hash, no model, licence unknown.
+- 2026-12-07: weak-tail probe (`scripts/experiments/weak_tail_probe.py`, MEASURED, 250 held-out np-examples, fold fp models): a PubChem
+  tier tail at ranks 2-25 for weak molecules (best library cosine < 0.825, positive mode; our library top 1 stands in for e160's rank 1).
+  Class-1 masking: only 23 weak (20 with library top 1 right); tail MRR over all queries 0.002 (CI 0.000-0.006) in every order.
+  Disjoint masking (`--disjoint`, all spectra of the structure hidden): 84 weak (33.6%), library top 1 right for none, answer in the
+  window for 81; tail MRR over weak / over all: documentation 0.354 / 0.119 (69 hits), fingerprint 0.092 / 0.031 (27), combined 0.374 /
+  0.126 (72), every fold positive. Verdict: not adopted, no GPU run spent. e160 already has a PubChem channel over the same 105.9M rows
+  (FPNet ensemble + fold-safe FPNet, documentation prior, 25 proposals when the library match is < 0.90) and a fingerprint-scored 47.7M
+  virtual NP tier, and public probes put ~0.001 at its weak ranks 2-25. The documentation order that earns 0.354 on np-examples earns
+  nothing there, so np-examples (studied compounds) does not represent the hidden weak group, and our fingerprint order is weaker than
+  documentation even here. Dmitrii's fold-safe FPNet ranks 68% of held-out molecules first (33% never-seen NPs); our A5 is not stronger.
+  The gold-zone gap (iglovikov: 10,232-bit fingerprints of all tier and VT rows) points at a much stronger spectrum-to-fingerprint model,
+  which this probe cannot validate offline and the remaining week cannot build and LB-test with confidence.
