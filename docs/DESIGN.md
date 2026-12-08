@@ -670,3 +670,13 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   (analog rows 308), STRAT weak 270 (changed 0 in the commit run), neural swap dry run "would fire 0". The output and first log
   fetches came back empty, and the log fallback missed this lineage's wording ("molecules 400", final "'rows': 400"), so
   `push_fork.sh` stopped; submitted by hand as 59538380 at 09:34 UTC (pending). The fallback now matches both wordings.
+- 2026-12-08: fingerprint-model training, owner go (cap USD 100, GCP project of a secondary Kaggle account). GCP: data prep on a CPU VM
+  (MEASURED): the kit's spectrum cache built from train.parquet and `make_split.py` fold 0 reproduce the published fold-0 split
+  exactly (55,367 structures: hold 55,102, np 265, same sids). The project-wide GPU quota request (1) was DENIED (new billing
+  account), so the VM and disk were deleted (spend under USD 1) and, on the owner's choice, the run moved to a private Kaggle
+  T4 notebook (`muhakabartay/casmi26-fpnet-ft`, staged in the ignored build/fpnet_kaggle; kit patched in build/fpnet_gcp:
+  `--init` fine-tune, `--full_window` negatives = every other structure of the +-10 ppm window up to K=191, padding masked,
+  per-group ranks saved). Order inside the run: rebuild cache and split, reproduce the shared fold-0 model with eval_ckpt
+  (must match hold 0.676 / np 0.329 within 0.02, else no training), fine-tune from fold 0 (lr 1e-4, warmup 500, ~9.5 h budget,
+  eval every 5k steps), then a paired bootstrap of top-1 and MRR@25 against the fold-0 model on the same groups (`gate.json`).
+  Pushed 10:33 UTC.
