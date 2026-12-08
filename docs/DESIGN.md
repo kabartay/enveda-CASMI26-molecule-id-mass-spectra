@@ -666,3 +666,7 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   logit scale. Cost here (INFERRED): 1-2 days per model on the shared M3 Max, or ~2 Kaggle T4 sessions per fine-tune; the
   pool (710,701 structures) fingerprints must be rebuilt, and the training code reimplemented (downloaded code is never run).
 - 2026-12-08: owner decision: fingerprint-model attempt stopped after the FPNet cost estimate (3-4 of 6 days, 2+ T4 sessions, LB record 0 of 7 for retrains). Finals: e160 fork + s531 fork once it scores 0.531.
+- 2026-12-08: s531 fork v1 commit run (T4, MEASURED from the log): pushed 08:44 UTC, COMPLETE by ~09:30; final check rows 400
+  (analog rows 308), STRAT weak 270 (changed 0 in the commit run), neural swap dry run "would fire 0". The output and first log
+  fetches came back empty, and the log fallback missed this lineage's wording ("molecules 400", final "'rows': 400"), so
+  `push_fork.sh` stopped; submitted by hand as 59538380 at 09:34 UTC (pending). The fallback now matches both wordings.

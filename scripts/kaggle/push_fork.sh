@@ -29,7 +29,9 @@ if [ -f "$out_dir/submission.csv" ]; then
   rows=$(($(wc -l < "$out_dir/submission.csv") - 1))
 else  # the output listing can hit HTTP 429 (the kernel writes hundreds of files): read the row count from the run log
   kaggle kernels logs "$kernel" > "$out_dir/run.log" 2>/dev/null || true
-  rows=$(grep -o 'SUBMISSION READY: /kaggle/working/submission.csv rows [0-9]*' "$out_dir/run.log" | tail -1 | grep -o '[0-9]*$' || echo 0)
+  # e160 prints "SUBMISSION READY ... rows N"; the s531 lineage ends with a final check "'rows': N"
+  rows=$(grep -o -E "SUBMISSION READY: /kaggle/working/submission.csv rows [0-9]+|'rows': [0-9]+" "$out_dir/run.log" \
+    | tail -1 | grep -o -E '[0-9]+$' || echo 0)
 fi
 [ "$rows" -eq 400 ] || { echo "submission.csv has $rows rows, expected 400" >&2; exit 1; }
 kaggle competitions submit -c "$COMP" -k "$kernel" -v "$version" -f submission.csv -m "$message (v$version)" 2>&1 \
