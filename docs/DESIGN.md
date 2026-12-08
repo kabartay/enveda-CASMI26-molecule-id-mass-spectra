@@ -652,3 +652,16 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   pipeline (claims 0.531). Owner chose to fork sanpier unchanged (build/s531, private) and swap it in for e159 if it scores 0.531:
   the picks then cover both private outcomes of the swap (e160 without it, s531 with it). A late copy sits at the bottom of the
   0.531 tie block on both boards.
+- 2026-12-08: shared FPNet, read as text (agent report; dmitriigluzdov/casmi26-fold-safe-fpnet, ahmedberatozer/casmi26-v3-models and
+  v2-pool; files in the ignored refs/public/fpnet_research/). Bits: 10,226 columns of a 16,551-bit binary concatenation (ECFP4 4096,
+  ECFP6 4096, FCFP4 2048, RDKit path 6 2048, atom pair 2048, torsion 2048, MACCS 167) kept at pool frequency 0.005-0.995; RDKit
+  from SMILES only. Model: peak transformer d 512, 8 layers, 8 heads, sinusoidal m/z and neutral-loss embeddings, global token
+  (precursor, CE, adduct, polarity, merged count), CLS + mean -> 2048 -> 10,226 logits, element aux head; 49.7M parameters.
+  Training: in-window rank CE over 64 candidates (63 random negatives within +-10 ppm) + BCE + 0.1 element loss, AdamW 3e-4, batch
+  256, 82,855 steps (5.0 h, 4.6 it/s, GPU not named), merge/peak-dropout/jitter augmentation. Protocol (3,000 held-out groups,
+  499 NP; truth always in window, median 87-95 / 54 candidates): fold hold top1 0.669-0.692 (MRR@25 0.784-0.801), NP top1
+  0.307-0.357 (MRR 0.488-0.517); fold-0 hold top1 still rising at the end (0.549 at 5k, 0.648 at 25k, 0.676 at 83k steps).
+  e160 averages logits over a ModelBank of checkpoints (UNIQ runner loads every fpnet_*.pt) and mixes single and merged
+  spectra; its PubChem/VT consumers are compressed payloads not decoded. A drop-in member needs the same class, bit order and
+  logit scale. Cost here (INFERRED): 1-2 days per model on the shared M3 Max, or ~2 Kaggle T4 sessions per fine-tune; the
+  pool (710,701 structures) fingerprints must be rebuilt, and the training code reimplemented (downloaded code is never run).
