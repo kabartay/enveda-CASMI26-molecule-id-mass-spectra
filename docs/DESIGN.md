@@ -690,3 +690,4 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   No checkpoint has an np gain with CI above zero, so the gate FAILS and no ModelBank fork is built. Reading: the window-negative
   objective was not the limit of the shared model; a gain would need new data or a different model, not more of the same
   training. Spend: Kaggle T4 quota only; GCP under USD 1 of the USD 100 cap. Outputs in ignored runs/fpnet-ft/.
+- 2026-12-08: owner switched pick 2 to the s531 fork on Kaggle; finals marked: e160 fork + s531 fork.
