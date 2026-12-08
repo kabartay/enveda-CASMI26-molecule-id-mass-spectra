@@ -41,6 +41,10 @@ Personal Kaggle entry (not Finkele work). Repository and chat are in English.
   Owner, 2026-12-08: sanpier's public 0.531 notebook (e160 + analog neighbours 12 + neural rank-1 swap) runs unchanged
   as private fork `muhakabartay/casmi26-s531-fork` (build/s531), one submission; if it scores 0.531 it replaces e159 as
   pick 2 (picks: e160 fork + s531 fork).
+  Owner, 2026-12-08: fingerprint-model training on GCP project (own GCP project) (account a secondary Kaggle account,
+  pin both on every command; VMs enveda-*; competition data only on private VMs), total cap USD 100. The public FPNet
+  training kit (Apache-2.0) may run, read in full first and patched, on that VM only, never on the Mac. Gate before any
+  fork: beat the shared fold-0 model on its protocol (NP top-1 > 0.329 with CI above zero, hold top-1 >= 0.676).
   Third-party notebook code is not committed to this repo.
 
 ## Machine
