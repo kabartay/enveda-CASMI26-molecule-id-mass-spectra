@@ -683,3 +683,10 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
 - 2026-12-08: s531 fork submission 59538380 scored public 0.531 (MEASURED, seen 17:30 UTC; e160 fork and e159 0.526). It meets
   the owner's swap rule: pick 2 moves from e159 to s531, so the finals are e160 fork (0.526, no neural swap) + s531 fork (0.531,
   with the swap). The owner marks the change on Kaggle.
+- 2026-12-08: FPNet fine-tune result (MEASURED, Kaggle T4, 10:33-17:38 UTC, 40,000 steps, stopped at max_steps). The shared
+  fold-0 model reproduced on its own protocol (hold top1 0.6763 / MRR@25 0.7898, np top1 0.3287 / MRR 0.5058, n 3,000 / 499).
+  Full-window negatives (K 191, lr 1e-4) did not move it: across the 8 checkpoints (5k-40k) hold top1 0.668-0.679 and np top1
+  0.311-0.333. Best np top1 was +0.004 at 10k (paired bootstrap CI -0.022 to +0.030) with hold -0.008; final -0.014 np top1.
+  No checkpoint has an np gain with CI above zero, so the gate FAILS and no ModelBank fork is built. Reading: the window-negative
+  objective was not the limit of the shared model; a gain would need new data or a different model, not more of the same
+  training. Spend: Kaggle T4 quota only; GCP under USD 1 of the USD 100 cap. Outputs in ignored runs/fpnet-ft/.
