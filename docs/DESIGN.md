@@ -665,3 +665,4 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   spectra; its PubChem/VT consumers are compressed payloads not decoded. A drop-in member needs the same class, bit order and
   logit scale. Cost here (INFERRED): 1-2 days per model on the shared M3 Max, or ~2 Kaggle T4 sessions per fine-tune; the
   pool (710,701 structures) fingerprints must be rebuilt, and the training code reimplemented (downloaded code is never run).
+- 2026-12-08: owner decision: fingerprint-model attempt stopped after the FPNet cost estimate (3-4 of 6 days, 2+ T4 sessions, LB record 0 of 7 for retrains). Finals: e160 fork + s531 fork once it scores 0.531.
