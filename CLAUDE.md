@@ -38,6 +38,9 @@ Personal Kaggle entry (not Finkele work). Repository and chat are in English.
   Owner, 2026-12-07 ("Weak rank-1 fork"): one modified e160 fork may change rank 1 for the weak group only
   (collision-energy-matched merged library matching), checked on held-out np-examples first; T4 runs and up to 3 LB
   submissions approved; it replaces e159 as pick 2 only if public >= 0.527 and the held-out check gains.
+  Owner, 2026-12-08: sanpier's public 0.531 notebook (e160 + analog neighbours 12 + neural rank-1 swap) runs unchanged
+  as private fork `muhakabartay/casmi26-s531-fork` (build/s531), one submission; if it scores 0.531 it replaces e159 as
+  pick 2 (picks: e160 fork + s531 fork).
   Third-party notebook code is not committed to this repo.
 
 ## Machine

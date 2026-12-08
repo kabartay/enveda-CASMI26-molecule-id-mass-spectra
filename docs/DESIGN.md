@@ -642,3 +642,13 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   Verdict: FALSIFIED, no fork pushed, no GPU or submission spent. Merged matching is worse than single-spectrum matching here, and
   the class-1 weak ceiling is 3 molecules of 250. A v11-style calibration (precision >= 0.80) would find no threshold and leave
   e160 unchanged, so the fork would rescore 0.526. INFERRED limit: v11 adds a neutral-loss cosine, not measured here.
+- 2026-12-08: board moved (MEASURED, leaderboard download 09:45 UTC, 7,110 teams): our 0.526 now ranks 1,162 (375 on 2026-12-07).
+  644 teams sit at exactly 0.531 (ranks 139-782), 242 at 0.527, 170 at 0.526; top 0.578; medal lines about gold 24, silver 355,
+  bronze 711. Source: sanpier's public "Neural Rank-1 Swap" (verified 0.531) = e160 + analog TOP_NEIGHBOURS 8 -> 12 (+0.001 public)
+  + one last cell: on lists ICEBERG/GLACIER could not score (mostly negative mode), a same-formula candidate that V10, V9, CrossPhys
+  and V11 all rate above the leader takes rank 1 and the leader drops to rank 2; library-matched lists (>= 0.825) skipped, at most
+  15 molecules (+0.004 public). Read as text: mizeroluckygall's and ozertuu's notebooks are the same code (one final-check cell
+  differs); banany338's latest version runs sanpier's code unchanged (0.531); evgendvorkin's is an EDA in front of the public
+  pipeline (claims 0.531). Owner chose to fork sanpier unchanged (build/s531, private) and swap it in for e159 if it scores 0.531:
+  the picks then cover both private outcomes of the swap (e160 without it, s531 with it). A late copy sits at the bottom of the
+  0.531 tie block on both boards.
