@@ -680,3 +680,6 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   (must match hold 0.676 / np 0.329 within 0.02, else no training), fine-tune from fold 0 (lr 1e-4, warmup 500, ~9.5 h budget,
   eval every 5k steps), then a paired bootstrap of top-1 and MRR@25 against the fold-0 model on the same groups (`gate.json`).
   Pushed 10:33 UTC.
+- 2026-12-08: s531 fork submission 59538380 scored public 0.531 (MEASURED, seen 17:30 UTC; e160 fork and e159 0.526). It meets
+  the owner's swap rule: pick 2 moves from e159 to s531, so the finals are e160 fork (0.526, no neural swap) + s531 fork (0.531,
+  with the swap). The owner marks the change on Kaggle.
