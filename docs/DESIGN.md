@@ -691,3 +691,11 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   objective was not the limit of the shared model; a gain would need new data or a different model, not more of the same
   training. Spend: Kaggle T4 quota only; GCP under USD 1 of the USD 100 cap. Outputs in ignored runs/fpnet-ft/.
 - 2026-12-08: owner switched pick 2 to the s531 fork on Kaggle; finals marked: e160 fork + s531 fork.
+- 2026-12-08: owner go for blend 1 (tie-break variant of s531). Reason: all 644 public-0.531 teams submit the same
+  predictions, so they tie on private too and a late copy sits at the bottom of the block; a variant that lands above the
+  block on private passes all of them. Blend 1 = weight soup (0.5/0.5) of the shared fold-0 FPNet and our fine-tune, replacing
+  fold-0 in the three places s531 loads it (UNIQ fingerprint stage, VT runner, analog channel; staged in ignored
+  build/s531soup, kernel `muhakabartay/casmi26-s531-soup`; our checkpoint in private dataset `muhakabartay/casmi26-fpnet-ft-ckpt`).
+  The Kaggle push of a soup check was refused: weekly GPU quota of 30 h used up. The check (baseline repro, then soup, logit
+  ensemble and fine-tune alone against fold-0 on the same groups) runs as a CPU kernel (`muhakabartay/casmi26-fpnet-soup`,
+  eval_ckpt made device-aware); the s531 soup fork needs a T4 and waits for the quota reset.
