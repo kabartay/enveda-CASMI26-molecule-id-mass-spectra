@@ -33,8 +33,8 @@ Personal Kaggle entry (not Finkele work). Repository and chat are in English.
 - Document every finding, failure and idea in `docs/DESIGN.md`; analysis scripts go in `scripts/experiments/`.
 - Public notebooks and downloaded code are read as text only, never executed.
   Exception (owner, 2026-12-06): jnliang's e160 and e159 (public LB 0.526) run unchanged as private forks on Kaggle
-  (`scripts/kaggle/push_fork.sh`, staged in the ignored `build/`), never on the Mac; they are the two final picks
-  (both scored public 0.526 on 2026-12-07). Push a fork only on the owner's go for a GPU slot.
+  (`scripts/kaggle/push_fork.sh`, staged in the ignored `build/`), never on the Mac; they were the two final picks
+  (both scored public 0.526 on 2026-12-07; e159 replaced by the s531 fork, 0.531, on 2026-12-08). Push a fork only on the owner's go for a GPU slot.
   Owner, 2026-12-07 ("Weak rank-1 fork"): one modified e160 fork may change rank 1 for the weak group only
   (collision-energy-matched merged library matching), checked on held-out np-examples first; T4 runs and up to 3 LB
   submissions approved; it replaces e159 as pick 2 only if public >= 0.527 and the held-out check gains.
