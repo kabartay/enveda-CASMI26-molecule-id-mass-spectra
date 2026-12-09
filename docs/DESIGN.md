@@ -699,3 +699,12 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   The Kaggle push of a soup check was refused: weekly GPU quota of 30 h used up. The check (baseline repro, then soup, logit
   ensemble and fine-tune alone against fold-0 on the same groups) runs as a CPU kernel (`muhakabartay/casmi26-fpnet-soup`,
   eval_ckpt made device-aware); the s531 soup fork needs a T4 and waits for the quota reset.
+- 2026-12-09: soup check COMPLETE (Kaggle CPU, 2,982 s, MEASURED; outputs in ignored runs/fpnet-soup). Baseline fold-0 reproduced
+  (hold n 3,000 top1 0.676 / MRR@25 0.7897; NP n 499 top1 0.3287 / MRR@25 0.5059). Paired bootstrap against fold-0, delta with 95% CI:
+  soup hold top1 +0.000 (-0.007, +0.007), MRR +0.0013 (-0.0023, +0.0049); NP top1 +0.000 (-0.018, +0.018), MRR +0.0003 (-0.0094, +0.0103).
+  Logit ensemble hold top1 +0.000, MRR +0.0010; NP top1 +0.002 (-0.016, +0.020), MRR +0.0017 (-0.0082, +0.0116).
+  Fine-tune alone hold top1 -0.004 (-0.013, +0.006); NP top1 -0.016 (-0.040, +0.008), MRR -0.011.
+  Verdict: the soup is not worse than fold-0 (neutral within noise), so it is fit for its purpose as a tie-break variant, not an
+  improvement. Owner asked for GCP on 2026-12-09: not possible, a code-competition submission scores only as a Kaggle notebook on the
+  hidden test; a Kaggle CPU fork is ruled out because s531's neural scoring asserts a GPU. The T4 fork waits for the quota reset
+  (owner: 72 h, about 2026-12-11 23:45 UTC), which still leaves about 2 days before the deadline.
