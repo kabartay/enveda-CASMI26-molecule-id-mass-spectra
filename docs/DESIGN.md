@@ -730,3 +730,6 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   reset: fork = cosmorin unchanged (code cells identical, MEASURED); soup, nb16, q10 = the earlier s531 variants with the rerank
   cell stacked (the edited cells do not overlap). Picks: the c532 fork replaces the e160 pick if it scores >= 0.532; pick 2 is a
   variant scoring above the fork, else s531. The old jobs were stopped before pushing anything.
+- 2026-12-10 19:24 UTC: two new top public notebooks, read as text: banany338 "0.532 explained" has code identical to our c532 fork;
+  mizeroluckygall's "twelve-model rank 2-25 fusion" differs only in the final-check cell's printout. Same datasets and kernel
+  sources as cosmorin's (MEASURED). Nothing to add to the queue.
