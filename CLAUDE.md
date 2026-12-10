@@ -45,6 +45,9 @@ Personal Kaggle entry (not Finkele work). Repository and chat are in English.
   pin both on every command; VMs enveda-*; competition data only on private VMs), total cap USD 100. The public FPNet
   training kit (Apache-2.0) may run, read in full first and patched, on that VM only, never on the Mac. Gate before any
   fork: beat the shared fold-0 model on its protocol (NP top-1 > 0.329 with CI above zero, hold top-1 >= 0.676).
+  Owner, 2026-12-10: cosmorin's public 0.532 notebook (s531 + ranks 2-25 rerank) runs as private fork
+  `muhakabartay/casmi26-c532-fork` (build/c532fork), plus three stacked variants (c532-soup, -nb16, -q10), one submission each
+  after the GPU reset; the fork replaces the e160 pick if it scores >= 0.532.
   Third-party notebook code is not committed to this repo.
 
 ## Machine

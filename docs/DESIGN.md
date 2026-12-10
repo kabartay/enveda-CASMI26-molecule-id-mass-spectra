@@ -720,3 +720,13 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
 - 2026-12-10: owner go: push q10 and nb16 after blend 1 at the GPU reset and submit each once. Queued as background jobs on the Mac:
   blend 1 from 2026-12-11 23:50 UTC; q10 and nb16 start once the soup kernel exists, retrying while GPU sessions are full or
   the quota refuses, until 2026-12-14 12:00 UTC.
+- 2026-12-10: owner shared cosmorin's public notebook "How to Reach Silver: CASMI26 0.532 Reproduction" (read as text only).
+  Its code is our s531 fork plus one inserted cell before the last (MEASURED, code cells compared one by one): a ranks 2-25 rerank
+  that fuses 8 of cosmorin's own models (public dataset cosmorin/casmi26-neon-3neural-scorers) with the cached e160 V10/V9/CP/V11
+  scores (Z-RRF, library shield lib < 0.80, KEEP1, so rank 1 never moves); in the scoring rerun it is fail-closed (keeps the s531
+  file on error) and skips if less than 300 s of an 8.75 h budget remain. Its notes cite submission 59614013, public 0.532 (about
+  rank 300 on 2026-12-09), not verified by us. Owner go: replace the queued s531 soup/q10/nb16 pushes with four c532 forks
+  (ignored build/c532{fork,soup,nb16,q10}, kernels muhakabartay/casmi26-c532-*, T4, private), each submitted once after the GPU
+  reset: fork = cosmorin unchanged (code cells identical, MEASURED); soup, nb16, q10 = the earlier s531 variants with the rerank
+  cell stacked (the edited cells do not overlap). Picks: the c532 fork replaces the e160 pick if it scores >= 0.532; pick 2 is a
+  variant scoring above the fork, else s531. The old jobs were stopped before pushing anything.
