@@ -708,3 +708,12 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   improvement. Owner asked for GCP on 2026-12-09: not possible, a code-competition submission scores only as a Kaggle notebook on the
   hidden test; a Kaggle CPU fork is ruled out because s531's neural scoring asserts a GPU. The T4 fork waits for the quota reset
   (owner: 72 h, about 2026-12-11 23:45 UTC), which still leaves about 2 days before the deadline.
+- 2026-12-10: blend 2 dropped before building: mizeroluckygall's six-model fusion has the same code as our s531 fork except the
+  final-check cell (sha256 per code cell, MEASURED), so a rank fusion of the two would rewrite s531. In its place two one-constant
+  variants of s531 are staged (ignored build/s531q10, build/s531nb16; kernels muhakabartay/casmi26-s531-q10, -nb16, T4, private):
+  one inserted cell edits analog_core.py after the cell that writes it and before the analog cell copies and imports it
+  (checked once against the decoded payload). q10: MAX_QUERY_SPECTRA 6 -> 10 (davutkursun's public v15 on the 0.527 base, score
+  pending; only molecules with more than 6 spectra change; v11 commit run spent 420 s of the channel's 2,700 s cap). nb16:
+  TOP_NEIGHBOURS 12 -> 16 (davutkursun's v13, score pending; 8 -> 12 measured +0.001 on three bases by yunlong). Neither is
+  measured on held-out data: they are lottery tickets with a one-step-up rationale, picked only if public >= 0.532.
+  Owner asked 2026-12-10 whether results can be computed locally or on GCP and uploaded: no, see COMPETITION.md (notebook only).
