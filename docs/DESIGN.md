@@ -717,3 +717,6 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   TOP_NEIGHBOURS 12 -> 16 (davutkursun's v13, score pending; 8 -> 12 measured +0.001 on three bases by yunlong). Neither is
   measured on held-out data: they are lottery tickets with a one-step-up rationale, picked only if public >= 0.532.
   Owner asked 2026-12-10 whether results can be computed locally or on GCP and uploaded: no, see COMPETITION.md (notebook only).
+- 2026-12-10: owner go: push q10 and nb16 after blend 1 at the GPU reset and submit each once. Queued as background jobs on the Mac:
+  blend 1 from 2026-12-11 23:50 UTC; q10 and nb16 start once the soup kernel exists, retrying while GPU sessions are full or
+  the quota refuses, until 2026-12-14 12:00 UTC.
