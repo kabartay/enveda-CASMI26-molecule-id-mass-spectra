@@ -733,3 +733,10 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
 - 2026-12-10 19:24 UTC: two new top public notebooks, read as text: banany338 "0.532 explained" has code identical to our c532 fork;
   mizeroluckygall's "twelve-model rank 2-25 fusion" differs only in the final-check cell's printout. Same datasets and kernel
   sources as cosmorin's (MEASURED). Nothing to add to the queue.
+- 2026-12-12 ~00:00-02:40 UTC: c532 queue ran after the GPU reset. fork: first push hit the quota at 23:59, retry pushed; commit
+  run in progress. nb16 v1: commit run COMPLETE (run log: 'rows': 400, nb16 edit applied, rerank self-test passed, all 8 models
+  on cuda, r1_moved 0); push_fork reported 0 rows only because the run-log download came back empty; submitted by hand 02:4x UTC.
+  soup v1: commit run ERROR, NameError 'vt' in the VT runner (cell 31 payload): my blend-1 edit put the comment marker before
+  `vt = ...` on the same line, so vt was never assigned. Fixed in build/c532soup and build/s531soup (payload re-packed, sha256
+  updated, compiles), soup v2 pushed. Lesson: compile-checking a payload does not catch a dropped assignment; diff edited
+  payloads line by line before pushing.
