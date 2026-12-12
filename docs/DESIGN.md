@@ -761,3 +761,8 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
 - 2026-12-12 04:56 UTC: c532 mh v1 pushed 03:43 UTC (after nine 2-session retries), commit run passed push_fork's row check,
   submitted (ref 59733433); all 5 of 2026-12-12 used. c532 mt8 v1 pushed 02:47 UTC, waits to submit after 00:05 UTC 2026-12-13.
   Scores for nb16, fork, q10, soup v2 and mh still PENDING.
+- 2026-12-12 15:43 UTC: all five c532 submissions scored public 0.532 (nb16 59727112, fork 59727600, q10 59727602,
+  soup v2 59729326, mh 59733433). The fork reproduces cosmorin's 0.532 and replaces the e160 pick (picks: c532 fork + s531 fork).
+  No variant separates from the fork at 3 decimals on ~124 public molecules, so none earns pick 2 on the stated rule; the
+  analog-setting edits (nb16, q10), the weight soup and dankuomu's [M+H]+ return plus partition are each worth < 0.0005
+  public, or cancel. Pick 2 waits for mt8 (submits after 00:05 UTC 2026-12-13).
