@@ -757,3 +757,4 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   Submitted after 00:05 UTC on 2026-12-13 (push_fork.sh SUBMIT_NOT_BEFORE). Pick rule: mt8 is pick 2 if it scores >= the
   c532 fork, since it carries the most holdout evidence. GPU sessions are shared with other projects on the account (2 max).
   Community findings collected in docs/COMMUNITY_NOTES.md.
+- 2026-12-12 02:48 UTC: soup v2 commit run COMPLETE (log: 'rows': 400, soup built, rerank self-test ok, no tracebacks); the old push_fork copy read an empty log as 0 rows; submitted by hand.
