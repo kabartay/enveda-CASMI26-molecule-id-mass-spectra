@@ -6,6 +6,7 @@ Personal Kaggle entry (not Finkele work). Repository and chat are in English.
 
 - `docs/COMPETITION.md` (rules, metric, deadlines), `docs/DATA.md` (measured data facts),
   `docs/ARCHITECTURE.md` (layers, ports, where code goes), `docs/DESIGN.md` (decision log).
+- `docs/COMMUNITY_NOTES.md`: public discussion findings, our week-7 findings and untried ideas (for posts and the write-up).
 - `openspec/specs/` is current behaviour; `openspec/changes/` is open work. Count open tasks with the
   command in `openspec/README.md`.
 
