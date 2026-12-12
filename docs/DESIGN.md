@@ -758,3 +758,6 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   c532 fork, since it carries the most holdout evidence. GPU sessions are shared with other projects on the account (2 max).
   Community findings collected in docs/COMMUNITY_NOTES.md.
 - 2026-12-12 02:48 UTC: soup v2 commit run COMPLETE (log: 'rows': 400, soup built, rerank self-test ok, no tracebacks); the old push_fork copy read an empty log as 0 rows; submitted by hand.
+- 2026-12-12 04:56 UTC: c532 mh v1 pushed 03:43 UTC (after nine 2-session retries), commit run passed push_fork's row check,
+  submitted (ref 59733433); all 5 of 2026-12-12 used. c532 mt8 v1 pushed 02:47 UTC, waits to submit after 00:05 UTC 2026-12-13.
+  Scores for nb16, fork, q10, soup v2 and mh still PENDING.
