@@ -28,12 +28,20 @@ kaggle kernels output "$kernel" -p "$out_dir" --file-pattern '^submission\.csv$'
 if [ -f "$out_dir/submission.csv" ]; then
   rows=$(($(wc -l < "$out_dir/submission.csv") - 1))
 else  # the output listing can hit HTTP 429 (the kernel writes hundreds of files): read the row count from the run log
-  kaggle kernels logs "$kernel" > "$out_dir/run.log" 2>/dev/null || true
+  for _ in 1 2 3 4 5; do  # the log download can come back empty (rate limit): retry before reading it as 0 rows
+    kaggle kernels logs "$kernel" > "$out_dir/run.log" 2>/dev/null || true
+    grep -q -E "SUBMISSION READY|'rows': [0-9]+" "$out_dir/run.log" && break
+    sleep 60
+  done
   # e160 prints "SUBMISSION READY ... rows N"; the s531 lineage ends with a final check "'rows': N"
   rows=$(grep -o -E "SUBMISSION READY: /kaggle/working/submission.csv rows [0-9]+|'rows': [0-9]+" "$out_dir/run.log" \
     | tail -1 | grep -o -E '[0-9]+$' || echo 0)
 fi
 [ "$rows" -eq 400 ] || { echo "submission.csv has $rows rows, expected 400" >&2; exit 1; }
+if [ -n "${SUBMIT_NOT_BEFORE:-}" ]; then  # e.g. "2026-12-13 00:05" (UTC): wait for the next day's submission quota
+  nb=$(date -j -u -f "%Y-%m-%d %H:%M" "$SUBMIT_NOT_BEFORE" +%s)
+  while [ "$(date -u +%s)" -lt "$nb" ]; do sleep 300; done
+fi
 kaggle competitions submit -c "$COMP" -k "$kernel" -v "$version" -f submission.csv -m "$message (v$version)" 2>&1 \
   | grep -v outdated
 echo "$(date +%H:%M) submitted $kernel v$version"

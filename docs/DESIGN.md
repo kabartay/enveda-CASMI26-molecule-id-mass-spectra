@@ -745,3 +745,15 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   The fork, nb16 and q10 commit outputs share one sha256 (the 12 visible molecules do not reach the edited analog settings).
   push_fork.sh: the run-log fallback must retry an empty download instead of reading it as 0 rows (fix after soup v2 finishes,
   since a running copy reads the script).
+- 2026-12-12 02:20 UTC: owner go for two more forks. (1) c532 mh = dankuomu's public "iter17mh4mass" unchanged except c532's
+  kernel inputs (it dropped popwenman's kernel output; kept so the only change is its two cells): [M+H]+ PubChem return
+  (2 missing PubChem-channel candidates at rank 4 for [M+H]+-only molecules, no evidence published) and a MASS-TOP8
+  partition without the rank-1 swap. Last submission of 2026-12-12. (2) c532 mt8 = c532 + hewulayu's MASS-TOP8 cell verbatim
+  (casmi26-mass-top8-lead cell 20) before the final check: stable partition of ranks 2-8 by the timsTOF mass band (centre
+  -1.5 ppm, band 7) plus arm B2, a gated rank-1 swap (leader out of band, neutral mass anchored by >= 2 spectra within
+  5 ppm, library_max < 0.9 from frozen_candidate_evidence.parquet, swap with a rank 2-4 candidate within 3 ppm). Author
+  holdout +0.0049 on 400 cross-library molecules with B2, +0.0015 without; cosmorin measured +0.0011 CI [0, +0.0028] for
+  the partition (claims, not ours). c532 already has the v8 mass prior (MASS_W 0.15) and E180X, not MASS-TOP8 (MEASURED).
+  Submitted after 00:05 UTC on 2026-12-13 (push_fork.sh SUBMIT_NOT_BEFORE). Pick rule: mt8 is pick 2 if it scores >= the
+  c532 fork, since it carries the most holdout evidence. GPU sessions are shared with other projects on the account (2 max).
+  Community findings collected in docs/COMMUNITY_NOTES.md.
