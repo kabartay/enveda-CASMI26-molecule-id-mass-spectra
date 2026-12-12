@@ -766,3 +766,10 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   No variant separates from the fork at 3 decimals on ~124 public molecules, so none earns pick 2 on the stated rule; the
   analog-setting edits (nb16, q10), the weight soup and dankuomu's [M+H]+ return plus partition are each worth < 0.0005
   public, or cancel. Pick 2 waits for mt8 (submits after 00:05 UTC 2026-12-13).
+- 2026-12-12 16:10 UTC: owner selected the c532 fork and c532 mh as final picks (mt8 replaces mh if it scores >= 0.532).
+  Owner go for c532 stack (build/c532stack, muhakabartay/casmi26-c532-stack): c532 mt8 plus dankuomu's [M+H]+ PubChem return
+  cell verbatim, placed AFTER MASS-TOP8 so the B2 rank-1 swap sees the lists it was measured on and the return only touches
+  ranks 4-25; mh's own partition cell is left out (MASS-TOP8 already partitions ranks 2-8). No output-file collisions.
+  Submits after 00:15 UTC 2026-12-13, after mt8. An ensemble of the 0.532 variants was rejected: they share rank 1 by
+  construction, so averaging returns the same lists; a newly trained small model was rejected for lack of labelled
+  full-pipeline lists and time.
