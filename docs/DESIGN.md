@@ -773,3 +773,7 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   Submits after 00:15 UTC 2026-12-13, after mt8. An ensemble of the 0.532 variants was rejected: they share rank 1 by
   construction, so averaging returns the same lists; a newly trained small model was rejected for lack of labelled
   full-pipeline lists and time.
+- 2026-12-13 00:07 UTC: c532 mt8 v1 submitted (ref 59778989), commit run 'rows': 400, no tracebacks. c532 stack v1 pushed
+  2026-12-12 15:45 UTC, submits after 00:15 UTC. Proposed to the owner, not yet approved: stack + published-example exclusion
+  (demote the 250 enveda-np-examples structures, rank 1 included; rule INFERRED from cosmorin's ledger, holdout +0.0033
+  CI [0, +0.0083]).
