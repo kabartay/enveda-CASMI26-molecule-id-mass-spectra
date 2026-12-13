@@ -783,3 +783,4 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   one of the 250 enveda-np-examples structures move to the end of their list, rank 1 included, order otherwise kept, nothing
   dropped, fail-closed on the rerun. Local check (MEASURED): 251 SMILES give 250 keys. Rule INFERRED from cosmorin's ledger
   (holdout +0.0033, CI [0, +0.0083]); risk: a hidden molecule that is one of the 250 is lost. Submits when its commit run passes.
+- 2026-12-13 05:06 UTC: c532 npx v1 submitted (ref 59789183); 2 submissions left today. Commit-run audit: example_keys 250, rows 400, changed 0, rank1_moved 0, 9.5 s (the visible molecules carry no example structures, so the commit run proves only that the cell runs).
