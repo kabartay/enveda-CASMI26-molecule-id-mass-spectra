@@ -795,3 +795,4 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   npx with the exclusion cell replaced by drop-and-refill: example structures dropped (rank 1 included), every list refilled
   to 25 from earlier stage snapshots (submission_pre_*.csv, most recent first) then the e004 PubChem channel, never repeating a
   metric key or adding an example; refills only append, so no kept candidate changes rank. Expected public: 0.535 (tail only).
+- 2026-12-13 21:48 UTC: c532 npr v1 submitted after ~6.5 h in Kaggle's T4 x2 queue (no own kernel running); 1 submission left today. Commit-run audit: example_keys 250, refill sources 16, dropped 0, refilled 0 (visible lists already full at 25 and carry no example structures), 9.6 s.
