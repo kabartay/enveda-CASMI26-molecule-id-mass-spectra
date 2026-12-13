@@ -784,3 +784,8 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   dropped, fail-closed on the rerun. Local check (MEASURED): 251 SMILES give 250 keys. Rule INFERRED from cosmorin's ledger
   (holdout +0.0033, CI [0, +0.0083]); risk: a hidden molecule that is one of the 250 is lost. Submits when its commit run passes.
 - 2026-12-13 05:06 UTC: c532 npx v1 submitted (ref 59789183); 2 submissions left today. Commit-run audit: example_keys 250, rows 400, changed 0, rank1_moved 0, 9.5 s (the visible molecules carry no example structures, so the commit run proves only that the cell runs).
+- 2026-12-13 15:05 UTC: scores (public). c532 npx 0.535 (59789183), c532 stack 0.532 (59779453), c532 mt8 0.532 (59778989).
+  MASS-TOP8 with the B2 rank-1 swap and the [M+H]+ PubChem return do not show on public; the published-example exclusion
+  (rank 1 included) adds +0.003, about one molecule moved to rank 1 on ~124 public molecules (within the 0.016 noise of a
+  single comparison, but the only variant of nine c532-family submissions to leave the 0.532 block). Advice: picks c532 npx
+  (0.535) + c532 fork (0.532) as the hedge that carries neither the exclusion nor MASS-TOP8.
