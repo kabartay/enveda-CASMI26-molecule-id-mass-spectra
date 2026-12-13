@@ -778,3 +778,8 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   (demote the 250 enveda-np-examples structures, rank 1 included; rule INFERRED from cosmorin's ledger, holdout +0.0033
   CI [0, +0.0083]).
 - 2026-12-13 00:15 UTC: c532 stack v1 submitted (ref 59779453); 3 submissions left today.
+- 2026-12-13 UTC: owner go for c532 npx (build/c532npx, muhakabartay/casmi26-c532-npx) = c532 stack + our published-example
+  exclusion cell after the PubChem return: candidates whose metric key (no stereo, canonical tautomer, InChIKey block 1) is
+  one of the 250 enveda-np-examples structures move to the end of their list, rank 1 included, order otherwise kept, nothing
+  dropped, fail-closed on the rerun. Local check (MEASURED): 251 SMILES give 250 keys. Rule INFERRED from cosmorin's ledger
+  (holdout +0.0033, CI [0, +0.0083]); risk: a hidden molecule that is one of the 250 is lost. Submits when its commit run passes.
