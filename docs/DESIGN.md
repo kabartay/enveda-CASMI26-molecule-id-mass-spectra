@@ -777,3 +777,4 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   2026-12-12 15:45 UTC, submits after 00:15 UTC. Proposed to the owner, not yet approved: stack + published-example exclusion
   (demote the 250 enveda-np-examples structures, rank 1 included; rule INFERRED from cosmorin's ledger, holdout +0.0033
   CI [0, +0.0083]).
+- 2026-12-13 00:15 UTC: c532 stack v1 submitted (ref 59779453); 3 submissions left today.
