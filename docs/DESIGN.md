@@ -789,3 +789,9 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   (rank 1 included) adds +0.003, about one molecule moved to rank 1 on ~124 public molecules (within the 0.016 noise of a
   single comparison, but the only variant of nine c532-family submissions to leave the 0.532 block). Advice: picks c532 npx
   (0.535) + c532 fork (0.532) as the hedge that carries neither the exclusion nor MASS-TOP8.
+- 2026-12-13 15:40 UTC: LB check (MEASURED, 7,327 teams): 259 teams above 0.535, 105 at 0.535; 0.532 block 1,152 teams.
+  Owner chose picks c532 npx + c532 fork advice; blend of 0.532 and 0.535 rejected (npx = stack + exclusion, so a rank
+  blend would only pull the excluded structures back up). Owner go for c532 npr (build/c532npr, muhakabartay/casmi26-c532-npr):
+  npx with the exclusion cell replaced by drop-and-refill: example structures dropped (rank 1 included), every list refilled
+  to 25 from earlier stage snapshots (submission_pre_*.csv, most recent first) then the e004 PubChem channel, never repeating a
+  metric key or adding an example; refills only append, so no kept candidate changes rank. Expected public: 0.535 (tail only).
