@@ -80,6 +80,14 @@ authors' claims, not our measurements, unless marked MEASURED. No third-party co
   placed before `vt = ...` on the same line compiled cleanly and failed only on Kaggle (soup v1, NameError).
 - Kaggle allows 2 concurrent GPU batch sessions per account; a third push fails with "Maximum batch GPU session count".
 - FPNet weight soup (fold-0 + our fine-tune, 0.5/0.5): neutral against fold-0 on hold and NP groups (DESIGN 2026-12-09).
+- Ten c532-family submissions (2026-12-12 to 14): every ranks 2-25 change scored 0.532 (analog neighbours 16, query spectra
+  10, FPNet soup, [M+H]+ PubChem return, MASS-TOP8 with and without its gated rank-1 swap). Only the published-example
+  exclusion with rank 1 included left the block: 0.535, as demotion (npx) and as drop-and-refill (npr). It agrees with
+  cosmorin's holdout (+0.0033, CI [0, +0.0083]) and confirms the noise-floor rule: the public board moves on rank 1 only.
+  Our implementation: metric key (no stereo, canonical tautomer, InChIKey block 1) of the 250 enveda-np-examples
+  structures, matching candidates moved to the end of each list (the rule itself is INFERRED from the ledger summary).
+- Kaggle's T4 x2 pool queued a commit run for 6.5 h on 2026-12-13 with no other kernel of ours running.
+- Final picks: c532 npx (0.535) + c532 fork (0.532) as the hedge against the exclusion failing on private.
 
 ## Ideas not tried (for later or the write-up)
 
