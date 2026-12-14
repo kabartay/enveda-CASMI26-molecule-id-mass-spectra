@@ -796,3 +796,4 @@ Not adopted: GLACIER/ICEBERG forward models (GPU, heavy), the shared CC BY-NC-SA
   to 25 from earlier stage snapshots (submission_pre_*.csv, most recent first) then the e004 PubChem channel, never repeating a
   metric key or adding an example; refills only append, so no kept candidate changes rank. Expected public: 0.535 (tail only).
 - 2026-12-13 21:48 UTC: c532 npr v1 submitted after ~6.5 h in Kaggle's T4 x2 queue (no own kernel running); 1 submission left today. Commit-run audit: example_keys 250, refill sources 16, dropped 0, refilled 0 (visible lists already full at 25 and carry no example structures), 9.6 s.
+- 2026-12-14 10:08 UTC: c532 npr scored public 0.535 (59829604), same as npx: drop-and-refill adds nothing visible over demotion. Final picks advice unchanged: c532 npx (0.535) + c532 fork (0.532); npx kept over npr because its change is smaller (no refill from earlier stages).
