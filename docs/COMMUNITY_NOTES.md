@@ -88,8 +88,10 @@ authors' claims, not our measurements, unless marked MEASURED. No third-party co
   structures, matching candidates moved to the end of each list (the rule itself is INFERRED from the ledger summary).
 - Kaggle's T4 x2 pool queued a commit run for 6.5 h on 2026-12-13 with no other kernel of ours running.
 - Final picks: c532 npx (0.535) + c532 fork (0.532) as the hedge against the exclusion failing on private.
+- Private result (2026-12-15): rank 922. c532 npx and npr 0.372, every other c532 variant 0.370, s531 fork 0.364.
+  The exclusion held on private (+0.002); the public order of forks was preserved (every fork dropped ~0.16).
 
-## Ideas not tried (for later or the write-up)
+## Ideas not tried (for later; no write-up planned)
 
 - Same-formula isomer panel as the development metric (truth plus top-ranked same-formula rivals), checked on several
   panels from different libraries before believing a gain.

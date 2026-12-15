@@ -70,8 +70,8 @@ Library search, in more detail:
 | Fourth leaderboard submission | public LB 0.290 (same, plus the fingerprint model's score as a ranker input; 89 min on Kaggle CPU) |
 | Fifth leaderboard submission | public LB 0.272 (no prior at all: ranker and candidate pool without popularity, annotation, COCONUT and NP-likeness; 90 min on Kaggle CPU) |
 | Sixth leaderboard submission | public LB 0.245 (as the fifth, with COCONUT membership and NP-likeness back in the ranker; 93 min on Kaggle CPU) |
-| PubChem/COCONUT retrieval (class 2) | planned |
-| Learned re-ranker | planned |
+| Public-notebook forks (2026-12-06 to 14) | jnliang 0.526, sanpier 0.531, cosmorin c532 0.532; c532 plus published-example exclusion (c532 npx) 0.535 |
+| **Final (closed 2026-12-14)** | **private rank 922; picks c532 npx (private 0.372, our best) and c532 fork (private 0.370); best own pipeline private 0.267** |
 
 The held-out figure covers class 1 only: every `np-examples` structure has spectra in other libraries.
 The overall test score depends on the hidden class mix. All results, including rejected variants, are in
@@ -182,8 +182,8 @@ in this repository, and nothing derived from it (caches, indexes, run outputs) i
 publicly; the Kaggle notebook rebuilds its caches from the mounted competition data. To reproduce, accept
 the competition rules on Kaggle and download the data yourself.
 
-The repository is private until the competition ends on 2026-12-14, because the competition rules
-forbid sharing code privately outside a team.
+The competition ended on 2026-12-14. The repository stays private; before it is made public, check that
+nothing derived from the competition data is tracked. Third-party notebook code was never committed.
 
 ## Acknowledgements
 
