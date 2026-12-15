@@ -182,7 +182,7 @@ in this repository, and nothing derived from it (caches, indexes, run outputs) i
 publicly; the Kaggle notebook rebuilds its caches from the mounted competition data. To reproduce, accept
 the competition rules on Kaggle and download the data yourself.
 
-The competition ended on 2026-12-14. The repository stays private; before it is made public, check that
+The competition ended on 2026-12-14 and the repository was made public on 2026-12-15, after a check that
 nothing derived from the competition data is tracked. Third-party notebook code was never committed.
 
 ## Acknowledgements
